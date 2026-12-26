@@ -12,12 +12,13 @@ RY 的个人 Wiki，由两个主题合并在同一套代码里，可随时切换
 | 路径 | 说明 |
 | --- | --- |
 | `ry.wiki-themes.html` | 单文件本地版（双主题），浏览器直接打开即用，图片内嵌，含写作台 |
-| `index.html` + `assets/` | 网站部署版（双主题，只读）：图片走 `/assets/` 外链可缓存，无写作台入口 |
+| `index.html` + `assets/` + `404.html` | 网站部署版（双主题，只读）：图片带内容哈希走 `/assets/` 一年强缓存，含 SEO/OG 标签，无写作台入口 |
 | `使用说明.md` | 单文件版与 Sites 部署版的使用说明 |
 | `ARTWORK.md` | 插画生成提示词记录 |
 | `app/` | 前端源码：`wiki.tsx` 首页/搜索/阅读，`editor.tsx` 写作台，`appearance.tsx` 主题切换，`globals.css` 双主题样式，`api/wiki/` 作者验证接口 |
 | `public/` | 两套插画与图标（`sky.webp` 海版、`cat-*.webp` 猫版） |
-| `scripts/export-local.cjs` | 重新生成 `ry.wiki-themes.html` 单文件版 |
+| `scripts/export-local.cjs` | 生成两个版本：默认输出本地版，`--deploy` 输出网站版（哈希资源 + 404 页） |
+| `scripts/deploy.cjs` | 一键部署到服务器：生成 → 上传 → 原子换资源目录 → 线上校验 |
 | `db/` `drizzle/` | D1 数据表与迁移 |
 
 ## 本地运行源码
@@ -37,4 +38,10 @@ npm run dev -- --hostname 127.0.0.1
 
 - 数据只保存在当前浏览器、当前文件地址下；移动文件、换浏览器或清理站点数据会丢内容，重要原稿请自行备份。
 - 「写作台 → 导出公开网页」可生成只含已发布内容的静态 `index.html`，用于静态托管。
-- 重新生成：`node scripts/export-local.cjs` 输出本地版 `ry.wiki-themes.html`；`node scripts/export-local.cjs --deploy` 输出网站版 `index.html` + `assets/`。不要覆盖自己的原稿。
+- 重新生成：`node scripts/export-local.cjs` 输出本地版 `ry.wiki-themes.html`；`node scripts/export-local.cjs --deploy` 输出网站版 `index.html` + `assets/` + `404.html`。不要覆盖自己的原稿。
+
+## 部署
+
+`npm run deploy` 一键上线到 ry.wiki（`RY_HOST` 环境变量可换服务器）：重新生成网站版 → scp 上传到暂存目录 → 原子换入 `assets/`（旧目录直接删除，不留旧哈希文件）→ 线上校验 OG 标签、只读种子、哈希资源与缓存头。需要本机有该服务器的 SSH 密钥。
+
+改内容后想上线：编辑 `app/content.ts`（或本地版写作台）→ `npm run deploy`。
