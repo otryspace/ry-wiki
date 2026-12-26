@@ -5,7 +5,7 @@ const resource=f=>'data:image/'+(f.endsWith('.svg')?'svg+xml':'webp')+';base64,'
 const files=fs.readdirSync('public')
 function hashed(f){const b=fs.readFileSync('public/'+f);const h=crypto.createHash('sha1').update(b).digest('hex').slice(0,8);const d=f.lastIndexOf('.');return f.slice(0,d)+'.'+h+f.slice(d)}
 const assets=Object.fromEntries(files.map(f=>['/'+f,deploy?'/assets/'+hashed(f):resource(f)]))
-if(deploy){fs.rmSync('assets',{recursive:true,force:true});fs.mkdirSync('assets');for(const f of files)fs.copyFileSync('public/'+f,'assets/'+hashed(f))}
+if(deploy){fs.mkdirSync('assets',{recursive:true});for(const f of files)fs.copyFileSync('public/'+f,'assets/'+hashed(f))}
 function contentMod(){
  const r=esbuild.buildSync({entryPoints:['app/content.ts'],bundle:true,write:false,format:'cjs',platform:'node'})
  const m={exports:{}}
@@ -13,9 +13,12 @@ function contentMod(){
  return m.exports
 }
 const mod=deploy?contentMod():null
-const profile=mod?mod.profile:null
 const apiState=deploy&&fs.existsSync('api-state.json')?JSON.parse(fs.readFileSync('api-state.json','utf8')):null
-const seed=deploy?JSON.stringify({profile:apiState&&apiState.profile||profile,owner:false,claimed:true,signedIn:false,samples:true,posts:apiState&&Array.isArray(apiState.posts)?apiState.posts:[],appearance:'sea'}).replaceAll('<',String.fromCharCode(92)+'u003c'):'{}'
+const profile=mod?{...mod.profile,...apiState?.profile,about:apiState?.profile?.about||mod.profile.about}:null
+const published=Array.isArray(apiState?.posts)?apiState.posts.filter(p=>p?.published===true):[]
+const samples=apiState?.samples!==false&&published.length===0
+// Never embed article bodies into the public HTML. Withdrawing a post must take effect without a rebuild.
+const seed=deploy?JSON.stringify({profile,owner:false,claimed:true,signedIn:false,samples,posts:[],appearance:'sea'}).replaceAll('<',String.fromCharCode(92)+'u003c'):'{}'
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 const intro=profile?profile.intro.replace(/\n+/g,' '):'RY 的个人 Wiki，记录技术与生活。'
 const ogUrl='https://ry.wiki/'
@@ -63,7 +66,7 @@ window.exportWiki=function(data,cat){
  const url=URL.createObjectURL(file),a=document.createElement('a')
  a.href=url;a.download='index.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)
 }
-createRoot(document.getElementById('root')).render(<Wiki initial={local()} signIn=""/>)
+createRoot(document.getElementById('root')).render(<Wiki initial={local()} signIn="" live={${deploy}}/>)
 `
 async function run(){
 const result=await esbuild.build({stdin:{contents:source,loader:'tsx',resolveDir:process.cwd()},jsx:'automatic',bundle:true,write:false,minify:true,define:{'process.env.NODE_ENV':'"production"'},plugins:[{
@@ -114,57 +117,19 @@ a:hover{opacity:.88}
 </html>
 `)
  const xesc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
- const items=mod.examples.map(p=>'<item><title>'+xesc(p.title)+'</title><link>'+ogUrl+'#read/'+p.id+'</link><guid isPermaLink="false">'+p.id+'</guid><pubDate>'+new Date(p.updated).toUTCString()+'</pubDate><description>'+xesc(p.summary)+'</description></item>').join('')
+ const items=(samples?mod.examples:published).map(p=>'<item><title>'+xesc(p.title)+'</title><link>'+ogUrl+'#read/'+p.id+'</link><guid isPermaLink="false">'+p.id+'</guid><pubDate>'+new Date(p.updated).toUTCString()+'</pubDate><description>'+xesc(p.summary)+'</description></item>').join('')
  fs.writeFileSync('feed.xml','<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>日影手记 · ry.wiki</title><link>'+ogUrl+'</link><description>'+esc(intro)+'</description><language>zh-CN</language>'+items+'</channel></rss>')
  fs.writeFileSync('manifest.webmanifest',JSON.stringify({name:'日影手记 · ry.wiki',short_name:'日影手记',lang:'zh-CN',start_url:'/',scope:'/',display:'standalone',background_color:'#f6f9ff',theme_color:'#f6f9ff',icons:[{src:assets['/favicon.svg'],sizes:'any',type:'image/svg+xml',purpose:'any'}]}))
- fs.writeFileSync('sw.js',
-  'const CACHE="ry-wiki-v2"\n'
- +'self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["/","/manifest.webmanifest"])))})\n'
- +'self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))})\n'
- +'self.addEventListener("fetch",e=>{\n'
- +' if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin)return\n'
- +' if(new URL(e.request.url).pathname.startsWith("/assets/")){\n'
- +'  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const c=res.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return res})))\n'
- +' }else{\n'
- +'  e.respondWith(fetch(e.request).then(res=>{const c=res.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return res}).catch(()=>caches.match(e.request).then(r=>r||caches.match("/"))))\n'
- +' }\n'
- +'})\n')
+ fs.copyFileSync('scripts/service-worker.js','sw.js')
+ const {version}=require('../package.json')
+ const mobile=require('../mobile/app.json').expo
+ const release=fs.existsSync('android-release.json')?JSON.parse(read('android-release.json')):null
+ if(mobile.version!==version||release&&release.version!==version)throw Error('版本信息不一致')
+ const fields={icon:assets['/favicon.svg'],sky:assets['/sky.webp'],desk:assets['/cat-desk.webp'],version,
+   build:mobile.android.versionCode,size:release?(release.bytes/1048576).toFixed(1)+' MB':'内测',
+   sha256:release?.sha256||'等待构建'}
+ fs.writeFileSync('app-download.html',read('scripts/app-page.html').replace(/{{(\w+)}}/g,(_,key)=>fields[key]))
 }
- fs.writeFileSync('app-download.html',`<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>App 下载 · 日影手记</title>
-<link rel="icon" href="${assets['/favicon.svg']}">
-<style>
-:root{--bg:#f6f9ff;--ink:#17294d;--sub:#465c7c;--mute:#637594;--line:#e0e8f6;--soft:#edf4ff;--accent:#2879f5}
-@media(prefers-color-scheme:dark){:root{--bg:#101b33;--ink:#edf4ff;--sub:#c7dbfa;--mute:#a0b6d8;--line:#2b4060;--soft:#213354;--accent:#73b8ff}}
-body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--bg);color:var(--ink);
- font:16px/1.7 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
-main{text-align:center;padding:32px;max-width:420px}
-.badge{display:inline-block;font:600 13px/1 "Segoe UI",sans-serif;letter-spacing:.15em;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:8px 14px;margin-bottom:22px}
-h1{margin:0 0 6px;font:700 2.2rem/1.3 "Songti SC","STZhongsong","SimSun",serif;letter-spacing:.06em}
-p.meta{margin:0 0 26px;color:var(--mute);font-size:14px}
-a.dl{display:inline-flex;align-items:center;gap:8px;padding:14px 34px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:17px}
-a.dl:hover{opacity:.88}
-p.note{margin:22px 0 0;color:var(--sub);font-size:13.5px;line-height:1.9}
-a.home{display:inline-block;margin-top:18px;color:var(--mute);font-size:13.5px;text-decoration:none;border-bottom:1px solid var(--line)}
-a.home:hover{color:var(--accent)}
-</style>
-</head>
-<body>
-<main>
-<span class="badge">ANDROID</span>
-<h1>日影手记</h1>
-<p class="meta">ry.wiki 手机 App · v1.0.0 · APK 约 76MB</p>
-<a class="dl" href="ry-notes.apk" download>⬇ 下载 APK</a>
-<p class="note">写笔记、拍照录像、发布到 ry.wiki。<br>安装时如提示「未知来源」，允许即可。</p>
-<a class="home" href="/">← 回到日影手记</a>
-</main>
-</body>
-</html>
-`)
 console.log(deploy?'site':'offline',out,html.length,html.includes('/api/wiki'),html.includes('window.offlineSave'))
 }
 run()

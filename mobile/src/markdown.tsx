@@ -1,9 +1,10 @@
 import React from 'react'
-import {Text,View,Linking,StyleProp,TextStyle} from 'react-native'
+import {Text,View,Linking} from 'react-native'
+import {useWiki} from './session'
 import {Colors} from './theme'
 
 // 与网站一致的简单 Markdown：# 标题、**粗体**、`代码`、- 列表、``` 代码块、[文字](链接)、段落
-function inline(s:string,key:string,c:Colors){
+function renderInline(s:string,key:string,c:Colors,open:(href:string)=>void){
  const re=/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g
  const out:React.ReactNode[]=[]
  let last=0,m:RegExpExecArray|null
@@ -15,7 +16,7 @@ function inline(s:string,key:string,c:Colors){
   else if(t.startsWith('`'))out.push(<Text key={key+i} style={{fontFamily:'monospace',fontSize:13,backgroundColor:c.soft,color:c.accent,paddingHorizontal:3,borderRadius:4}}>{t.slice(1,-1)}</Text>)
   else{
    const mm=t.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
-   if(mm)out.push(<Text key={key+i} style={{color:c.accent,textDecorationLine:'underline'}} onPress={()=>Linking.openURL(mm[2])}>{mm[1]}</Text>)
+   if(mm)out.push(<Text key={key+i} style={{color:c.accent,textDecorationLine:'underline'}} onPress={()=>open(mm[2])}>{mm[1]}</Text>)
    else out.push(t)
   }
   last=m.index+t.length
@@ -26,6 +27,14 @@ function inline(s:string,key:string,c:Colors){
 }
 
 export function Body({value,c}:{value:string,c:Colors}){
+ const {api}=useWiki()
+ function open(url:string){
+  if(/^#read\/[a-z0-9-]+$/i.test(url)){
+   Linking.openURL(api.base+'/'+url).catch(()=>{})
+  }
+  else if(/^https?:\/\//i.test(url))Linking.openURL(url).catch(()=>{})
+ }
+ const inline=(text:string,key:string,c:Colors)=>renderInline(text,key,c,open)
  const lines=value.split('\n')
  const out:React.ReactNode[]=[]
  let list:string[]|null=null

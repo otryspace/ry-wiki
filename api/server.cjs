@@ -32,12 +32,16 @@ function boot(){
  if(!fs.existsSync(CONF)){
   const token=crypto.randomBytes(24).toString('base64url')
   fs.writeFileSync(CONF,JSON.stringify({token}),{mode:0o600})
-  console.log('generated API token:',token)
+  console.log('Created private API configuration')
  }
  if(!fs.existsSync(DATA))fs.writeFileSync(DATA,JSON.stringify({profile:null,posts:[]}))
 }
 const readConf=()=>{try{return JSON.parse(fs.readFileSync(CONF,'utf8'))}catch{return {token:''}}}
-const load=()=>{try{return JSON.parse(fs.readFileSync(DATA,'utf8'))}catch{return {profile:null,posts:[]}}}
+function load(){
+ const state=JSON.parse(fs.readFileSync(DATA,'utf8'))
+ if(!Array.isArray(state.posts))throw Error('invalid storage')
+ return state
+}
 function save(state){const t=DATA+'.tmp';fs.writeFileSync(t,JSON.stringify(state));fs.renameSync(t,DATA)}
 
 const TYPES=['文章','笔记','项目']
@@ -74,19 +78,23 @@ const json=(res,data,status)=>{
   'cache-control':'no-store',
   'access-control-allow-origin':'*',
   'access-control-allow-headers':'authorization, content-type',
-  'access-control-allow-methods':'GET, POST, DELETE, OPTIONS'
+  'access-control-allow-methods':'GET, POST, PUT, DELETE, OPTIONS'
  })
  res.end(JSON.stringify(data))
 }
-const body=req=>new Promise(resolve=>{
- let size=0,buf=''
- req.on('data',c=>{size+=c;if(size>LIMIT){req.destroy();resolve(null)}else buf+=c})
- req.on('end',()=>{try{resolve(JSON.parse(buf))}catch{resolve(null)}})
- req.on('error',()=>resolve(null))
-})
+async function body(req){
+ let size=0
+ const chunks=[]
+ for await(const chunk of req){
+  size+=chunk.length
+  if(size<=LIMIT)chunks.push(chunk)
+ }
+ if(size>LIMIT)throw Object.assign(Error('正文过大'),{status:413})
+ try{return JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return null}
+}
 
 boot()
-http.createServer(async(req,res)=>{
+async function handle(req,res){
  const u=new URL(req.url,'http://local')
  if(req.method==='OPTIONS')return json(res,{ok:true})
  if(u.pathname==='/api/health')return json(res,{ok:true,version:1})
@@ -104,30 +112,34 @@ http.createServer(async(req,res)=>{
   const name=(u.searchParams.get('name')||'').toLowerCase()
   const dot=name.lastIndexOf('.')
   const ext=dot>=0?name.slice(dot+1):''
-  if(!EXT[ext])return json(res,{error:'支持的格式：jpg/jpeg/png/webp/gif/avif/heic/mp4/m4v/mov/webm'},415)
+  if(!Object.hasOwn(EXT,ext))return json(res,{error:'支持的格式：jpg/jpeg/png/webp/gif/avif/heic/mp4/m4v/mov/webm'},415)
   const max=VIDEOS.has(ext)?MAX_VIDEO:MAX_IMG
   const id=crypto.randomBytes(9).toString('base64url')
   const dest=path.join(MEDIA,id+'.'+ext)
   fs.mkdirSync(MEDIA,{recursive:true})
-  let size=0,broken=false
-  const out=fs.createWriteStream(dest)
-  out.on('error',()=>{broken=true})
-  req.on('data',c=>{
-   size+=c.length
-   if(size>max){broken=true;fs.rmSync(dest,{force:true});req.destroy();json(res,{error:'文件过大，上限 '+Math.round(max/1048576)+'MB'},413);return}
-   out.write(c)
-  })
-  req.on('error',()=>{broken=true})
-  req.on('end',()=>{out.end(()=>{
-   if(broken)return
-   const reply=o=>json(res,Object.assign({url:'/media/'+id+'.'+ext,name:id+'.'+ext,size,type:VIDEOS.has(ext)?'video':'image',mime:EXT[ext]},o))
-   if(VIDEOS.has(ext)){
-    const pdest=path.join(MEDIA,id+'-p.webp')
-    return poster(dest,pdest,ok=>reply(ok?{poster:'/media/'+id+'-p.webp'}:{}))
-   }
-   reply({})
-  })})
-  return
+  const tooLarge=()=>json(res,{error:'文件过大，上限 '+Math.round(max/1048576)+' MB'},413)
+  if(Number(req.headers['content-length'])>max){req.resume();return tooLarge()}
+  let size=0,complete=false
+  const temp=path.join(DIR,id+'.upload')
+  const file=await fs.promises.open(temp,'wx',0o644)
+  try{
+   try{
+    for await(const chunk of req){
+     size+=chunk.length
+     if(size<=max)await file.writeFile(chunk)
+    }
+   }finally{await file.close()}
+   if(size>max)return tooLarge()
+   if(!size)return json(res,{error:'文件为空'},400)
+   await fs.promises.rename(temp,dest)
+   complete=true
+  }finally{if(!complete)await fs.promises.rm(temp,{force:true})}
+  const reply=extra=>json(res,{url:'/media/'+id+'.'+ext,name:id+'.'+ext,size,type:VIDEOS.has(ext)?'video':'image',mime:EXT[ext],...extra})
+  if(VIDEOS.has(ext)){
+   const pdest=path.join(MEDIA,id+'-p.webp')
+   return poster(dest,pdest,ok=>reply(ok?{poster:'/media/'+id+'-p.webp'}:{}))
+  }
+  return reply({})
  }
 
  if(u.pathname==='/api/media'&&req.method==='GET'){
@@ -157,10 +169,11 @@ http.createServer(async(req,res)=>{
    const expect=[input.updated,input.post&&input.post.updated].find(Number.isFinite)
    if(s.posts[i].updated!==expect&&post.id)return json(res,{error:'内容已在其他设备变更，请拉取最新内容后重试'},409)
    post.id=s.posts[i].id
-   post.updated=Date.now()
+   post.updated=Math.max(Date.now(),s.posts[i].updated+1)
    s.posts[i]=post
   }else{
-   if(input.id&&input.id!==''&&!s.posts.some(q=>q.id===input.id)){}
+   if((input.post?.id||input.id)&&Number.isFinite(input.post?.updated??input.updated))
+    return json(res,{error:'这篇手记已被删除，请刷新后再试'},409)
    post.updated=Date.now()
    s.posts.unshift(post)
   }
@@ -188,4 +201,14 @@ http.createServer(async(req,res)=>{
   return json(res,{removed:m[1].toLowerCase()})
  }
  return json(res,{error:'未找到'},404)
-}).listen(PORT,'127.0.0.1',()=>console.log('ry.wiki api listening on 127.0.0.1:'+PORT))
+}
+module.exports=http.createServer((req,res)=>{
+ handle(req,res).catch(error=>{
+  if(res.headersSent||res.destroyed)return
+  if(error.status===413)return json(res,{error:'请求超过 300 KB'},413)
+  console.error('API request failed:',error.code||error.name)
+  json(res,{error:'读取或保存失败，请稍后重试'},503)
+ })
+}).listen(PORT,'127.0.0.1',function(){
+ console.log('ry.wiki api listening on 127.0.0.1:'+this.address().port)
+})

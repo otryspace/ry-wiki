@@ -1,11 +1,29 @@
-const CACHE="ry-wiki-v2"
-self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["/","/manifest.webmanifest"])))})
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))})
-self.addEventListener("fetch",e=>{
- if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin)return
- if(new URL(e.request.url).pathname.startsWith("/assets/")){
-  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const c=res.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return res})))
- }else{
-  e.respondWith(fetch(e.request).then(res=>{const c=res.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return res}).catch(()=>caches.match(e.request).then(r=>r||caches.match("/"))))
- }
+const CACHE='ry-wiki-0.0.1-v1'
+const homes=['/','/manifest.webmanifest']
+self.addEventListener('install',event=>{
+  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(homes)).then(()=>self.skipWaiting()))
+})
+self.addEventListener('activate',event=>{
+  event.waitUntil(caches.keys().then(keys=>Promise.all(keys
+    .filter(key=>key.startsWith('ry-wiki-')&&key!==CACHE)
+    .map(key=>caches.delete(key)))).then(()=>self.clients.claim()))
+})
+self.addEventListener('fetch',event=>{
+  const req=event.request,url=new URL(req.url)
+  const asset=url.pathname.startsWith('/assets/')
+  if(req.method!=='GET'||url.origin!==location.origin||req.headers.has('authorization')||
+    (!asset&&!homes.includes(url.pathname))||url.search)return
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE)
+    const cached=await cache.match(req)
+    if(asset&&cached)return cached
+    try{
+      const response=await fetch(req)
+      if(response.ok)await cache.put(req,response.clone()).catch(()=>{})
+      return response
+    }catch(error){
+      if(cached)return cached
+      throw error
+    }
+  })())
 })

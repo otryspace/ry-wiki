@@ -2,7 +2,7 @@
   "expo": {
     "name": "日影手记",
     "slug": "ry-notes",
-    "version": "1.0.0",
+    "version": "0.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,8 @@
         "NSPhotoLibraryUsageDescription": "选择照片和视频，发布到手记。",
         "NSCameraUsageDescription": "拍摄照片和视频，发布到手记。",
         "NSPhotoLibraryAddUsageDescription": "保存拍摄的照片和视频。"
-      }
+      },
+      "buildNumber": "2"
     },
     "android": {
       "adaptiveIcon": {
@@ -26,13 +27,16 @@
       "package": "wiki.ry.notes",
       "permissions": [
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-image-picker"
+      "expo-image-picker",
+      "expo-router",
+      "expo-secure-store"
     ],
     "extra": {
       "eas": {

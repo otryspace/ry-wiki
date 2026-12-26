@@ -6,6 +6,7 @@ declare global {
   interface Window {
     ryImages?: Record<string,string>
     ryDefaultStyle?: string
+    viewOnly?: boolean
   }
 }
 export function imagePath(path:string) {

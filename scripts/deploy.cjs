@@ -1,3 +1,8 @@
+// Legacy provisioning script. Use the staged release for the existing site.
+if(!process.argv.includes('--provision')){
+ require('./release.cjs')
+ return
+}
 const {spawnSync,execFileSync}=require('child_process')
 const fs=require('fs')
 const HOST=process.env.RY_HOST||'root@8.210.142.152'
@@ -83,7 +88,7 @@ checks.push(['api health',health.includes('"ok":true')])
 const state=curl(SITE+'/api/state')
 checks.push(['api state',state.includes('"posts"')])
 const appPage=curl(SITE+'/app/')
-checks.push(['app download page',appPage.includes('ry-notes.apk')])
+checks.push(['app download page',appPage.includes('ry-notes-'+require('../package.json').version+'.apk')])
 checks.push(['footer app link',html.includes('"/app/"')])
 if(process.env.RY_APK){
  const apk=curl('-sI',SITE+'/app/ry-notes.apk')

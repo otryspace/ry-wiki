@@ -1,4 +1,12 @@
-# ry.wiki 个人 Wiki · 双主题版
+# 日影手记 · ry.wiki 0.0.1 内测
+
+[访问网站](https://ry.wiki/) · [安卓下载](https://ry.wiki/app/) · [内测规划](ROADMAP.md) · [接口清单](API.md)
+
+当前线上部署使用 Nginx 静态站与独立的 Node 内容服务。手机发布后网页会自动读取公开内容。
+
+- 在根目录使用 `npm run test:api` 做隔离测试，使用 `npm run export:site` 仅生成网站文件。
+- `npm run deploy` 用于更新已有服务器，会通过 SSH 备份后发布，并核对已登记 Android 安装包。新 APK 先检查包名、签名和版本，更新 `android-release.json` 后使用 RY_APK 指向本地签名文件。仅发布网页时可复用服务器同版本安装包。
+- 线上网站、App、单文件写作版及早期 Sites 环境的数据边界见规划文档。
 
 RY 的个人 Wiki，由两个主题合并在同一套代码里，可随时切换：
 
@@ -19,12 +27,12 @@ RY 的个人 Wiki，由两个主题合并在同一套代码里，可随时切换
 | `app/` | 前端源码：`wiki.tsx` 首页/搜索/阅读，`editor.tsx` 写作台，`appearance.tsx` 主题切换，`globals.css` 双主题样式，`api/wiki/` 作者验证接口 |
 | `public/` | 两套插画与图标（`sky.webp` 海版、`cat-*.webp` 猫版） |
 | `scripts/export-local.cjs` | 生成两个版本：默认输出本地版，`--deploy` 输出网站版（哈希资源 + 404 页） |
-| `scripts/deploy.cjs` | 一键部署到服务器：生成 → 上传 → 原子换资源目录 → 安装/重启 API → 线上校验 |
+| `scripts/deploy.cjs` | 默认调用 `scripts/release.cjs`，备份、校验并逐文件替换。旧的初始化脚本仅保留给单独配置新环境使用 |
 | `api/server.cjs` | 内容 REST API（手机 app 用），零依赖单文件，详见 `API.md` |
 | `mobile/` | 手机 App（Expo / React Native）「日影手记」，详见 `mobile/README.md` |
 | `db/` `drizzle/` | D1 数据表与迁移 |
 
-## 本地运行源码
+## 可选的 Vinext 和 Sites 开发环境
 
 Node.js ≥ 22.13，技术栈为 React 19 + [Vinext](https://github.com/cloudflare/vinext) + Cloudflare Workers + D1 + Drizzle，样式为 Tailwind 4 + shadcn/ui。
 
@@ -35,7 +43,7 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 npm run dev -- --hostname 127.0.0.1
 ```
 
-在线部署版需要平台提供可信身份验证（写作台按 ChatGPT 账号 + 激活码鉴权），详见 `使用说明.md`。
+此开发环境需要平台提供可信身份验证（写作台按 ChatGPT 账号 + 激活码鉴权），详见 `使用说明.md`。
 
 ## 单文件版注意
 

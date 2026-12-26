@@ -9,7 +9,7 @@
 - 入口：nginx 反代 `https://ry.wiki/api/` → 本机 8737
 - 存储：`/var/www/folio/ry-api/data.json`（原子写入）
 - 鉴权：`/var/www/folio/ry-api/config.json` 里的 token，**首次启动自动生成**，只在服务器上，不进仓库
-- 随 `npm run deploy` 一起安装/更新/重启；部署时会拉取 `/api/state`，把 app 写的已发布文章合并进网站种子
+- 网站在前台读取公开内容。部署前备份原程序，仅在 API 源码变化时重启对应服务
 
 ## 接口
 
@@ -87,20 +87,15 @@ node scripts/api-test.cjs $TOKEN
 ### 注意事项
 
 - **请求体必须是 UTF-8**（`Content-Type: application/json; charset=utf-8`），带 BOM 或 GBK 会导致解析失败
-- CORS 全开（`*`），GET 可被任意页面读取
+- CORS 允许跨域访问。除公开接口外，其他读写请求都要验证 Bearer 令牌
 - 服务器端只监听 127.0.0.1，外部一律走 nginx
 
-## 快速验证
+## 本地验证
 
-```sh
-TOKEN=$(ssh root@<server> "node -pe \"require('/var/www/folio/ry-api/config.json').token\"")
-curl https://ry.wiki/api/state
-curl -X POST https://ry.wiki/api/posts -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json; charset=utf-8" \
-  -d '{"post":{"cover":1,"type":"笔记","title":"测试","summary":"s","body":"b","url":"","published":true}}'
-```
+运行 `npm run test:api`。脚本会在项目 work 目录创建临时数据和随机令牌，使用本机随机端口，覆盖 9 个接口、权限、附件、草稿、409 冲突和长正文分块传输。不要对生产库执行写入型冒烟测试。
 
 ## 与网站的关系
 
-网站首页 = 静态种子（`app/content.ts` 默认内容）+ **API 里的已发布文章**（部署时合并）。
-所以 app 发布文章 → `npm run deploy` → 网站同步显示；删掉再部署则从网站消失。
+网页加载、标签恢复可见、重新联网和前台每隔 60 秒会刷新公开内容。用户从手机发布或撤回后无需重新部署。RSS 单独在网站构建时生成快照。
+
+原始媒体 URL 可被持有链接的人直接访问，删除文章不会删除文件。私密素材请勿上传。

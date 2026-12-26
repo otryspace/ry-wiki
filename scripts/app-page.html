@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安卓 App 下载 · 日影手记</title>
+<meta name="description" content="下载日影手记安卓版。阅读文章、笔记和项目，随手记下想法，在手机与 ry.wiki 之间同步。">
+<link rel="icon" href="{{icon}}">
+<script>
+try {
+  const root=document.documentElement
+  if(localStorage.getItem('ry-wiki:appearance:v1')==='cat')root.classList.add('cat')
+  root.classList.add(localStorage.theme==='dark'?'dark':'light')
+}catch{}
+</script>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f8ff;--card:#fff;--ink:#162b4f;--sub:#526989;--accent:#2169d1;--soft:#e7f1ff;--rule:#dae6f7;--art:url('{{sky}}')}
+.cat{--bg:#fbf6ec;--card:#fffdf8;--ink:#462e21;--sub:#785a44;--accent:#a14e24;--soft:#faebd5;--rule:#ebddcb;--art:url('{{desk}}')}
+.dark{--bg:#0f1b31;--card:#192944;--ink:#e8f2ff;--sub:#b9cef0;--accent:#92c7ff;--soft:#203959;--rule:#354f73}
+.cat.dark{--bg:#221e1c;--card:#342821;--ink:#fff3e9;--sub:#edcdb0;--accent:#ffba80;--soft:#473428;--rule:#574134}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(92%,920px);margin:auto;padding:clamp(15px,4vh,48px) 0}
+nav,nav a,section,header,.dl,.version,footer,.links{display:flex;align-items:center;gap:12px}
+nav,section,footer{justify-content:space-between}
+nav{margin:0 6px 24px}
+nav strong{font-size:1.25rem;letter-spacing:.1em}
+a{color:var(--accent);text-decoration:none;font-weight:600}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+nav a{gap:8px;color:var(--ink)}
+nav a:last-child{font-size:.94rem;color:var(--sub)}
+article{background:var(--card);border:1px solid var(--rule);border-radius:26px;overflow:hidden;box-shadow:0 16px 45px #1938760b}
+.banner{background:var(--art) 66% 36% / cover no-repeat;height:clamp(210px,30vw,306px)}
+.cat .banner{background-size:contain;background-position:center;background-color:#fff8ed}
+section{gap:30px;padding:32px 40px 30px}
+header{display:block}
+.version{gap:10px;font-size:.82rem;letter-spacing:.045em;color:var(--sub);font-weight:600}
+.version b{background:var(--soft);color:var(--accent);border-radius:6px;padding:2px 9px}
+h1{font-size:clamp(1.8rem,4vw,2.3rem);letter-spacing:.06em;margin:12px 0 8px;line-height:1.4}
+p{color:var(--sub);margin:0}
+.action{min-width:212px;text-align:center}
+.dl{padding:15px 22px;justify-content:center;border-radius:16px;color:var(--card);background:var(--accent);font-size:1.06rem}
+.dl:hover{text-decoration:none;filter:brightness(1.07)}
+.action p{font-size:.8rem;margin-top:9px}
+details{margin:0 40px;padding:16px 0 20px;border-top:1px solid var(--rule);font-size:.86rem;color:var(--sub)}
+summary{cursor:pointer}
+code{display:block;margin-top:10px;overflow-wrap:anywhere;user-select:all}
+footer{font-size:.88rem;margin:22px 6px;color:var(--sub);flex-wrap:wrap}
+.links{gap:20px}
+@media(max-width:700px){
+  section{flex-direction:column;align-items:stretch;gap:20px;padding:22px}
+  .banner{height:clamp(165px,49vw,280px);background-position:80% center}
+  details{margin:0 22px}
+  nav{margin-bottom:16px}
+  h1{font-size:1.75rem}
+  header p{font-size:.94rem}
+  footer{flex-direction:column;align-items:flex-start;gap:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/"><img width="35" height="35" src="{{icon}}" alt=""><strong>日影手记</strong></a><a href="/">← 返回首页</a></nav>
+<article>
+<div class="banner" role="img" aria-label="日影手记主题插画"></div>
+<section>
+<header>
+<div class="version"><b>内测版 {{version}}</b> ANDROID</div>
+<h1>把手记带在身边</h1>
+<p>随时翻阅文章、笔记和项目，切换海岸与书桌主题。<br>作者可以在手机上写草稿、拍照，直接发布到网站。</p>
+</header>
+<div class="action">
+<a class="dl" href="/app/ry-notes-{{version}}.apk" download="ry-notes-{{version}}.apk"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Android 版</a>
+<p>APK · {{size}} · 构建 {{build}}</p>
+</div>
+</section>
+<details><summary>从 1.0.0 升级与文件校验</summary>
+<p>0.0.1 是新的内测版本，构建号高于 1.0.0。安装时请选择更新，保留原应用及本机设置。若系统提示签名不一致，请停止安装。</p>
+<code>SHA-256　{{sha256}}</code>
+</details>
+</article>
+<footer><span>旧版 1.0.0 备用下载</span><div class="links"><a href="/app/ry-notes-1.0.0.apk" download>本站下载</a><a href="https://github.com/otryspace/ry-wiki/releases/download/v1.0.0/ry-notes-1.0.0.apk" rel="noopener noreferrer">GitHub 备用线路 ↗</a></div></footer>
+</main>
+</body>
+</html>

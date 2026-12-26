@@ -46,3 +46,7 @@ yarn-error.log*
 /ry.wiki.html
 
 /api-state.json
+/api/config.json
+/api/data.json*
+/api/media/
+*.apk
