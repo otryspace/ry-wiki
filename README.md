@@ -19,7 +19,8 @@ RY 的个人 Wiki，由两个主题合并在同一套代码里，可随时切换
 | `app/` | 前端源码：`wiki.tsx` 首页/搜索/阅读，`editor.tsx` 写作台，`appearance.tsx` 主题切换，`globals.css` 双主题样式，`api/wiki/` 作者验证接口 |
 | `public/` | 两套插画与图标（`sky.webp` 海版、`cat-*.webp` 猫版） |
 | `scripts/export-local.cjs` | 生成两个版本：默认输出本地版，`--deploy` 输出网站版（哈希资源 + 404 页） |
-| `scripts/deploy.cjs` | 一键部署到服务器：生成 → 上传 → 原子换资源目录 → 线上校验 |
+| `scripts/deploy.cjs` | 一键部署到服务器：生成 → 上传 → 原子换资源目录 → 安装/重启 API → 线上校验 |
+| `api/server.cjs` | 内容 REST API（手机 app 用），零依赖单文件，详见 `API.md` |
 | `db/` `drizzle/` | D1 数据表与迁移 |
 
 ## 本地运行源码
@@ -48,3 +49,7 @@ npm run dev -- --hostname 127.0.0.1
 部署版附带：`https://ry.wiki/feed.xml`（RSS）、Service Worker（图片缓存优先、页面离线可读，可「安装」为应用）、hero 图 preload。插画按显示 2 倍宽重压过（`public/` 内即压缩版）。
 
 改内容后想上线：编辑 `app/content.ts`（或本地版写作台）→ `npm run deploy`。
+
+## 内容 API（手机 app）
+
+`https://ry.wiki/api/` 提供内容读写（Bearer token 鉴权），app 写的已发布文章会在下次部署时合并进网站。完整接口说明见 **`API.md`**；token 在服务器 `/var/www/folio/ry-api/config.json`。

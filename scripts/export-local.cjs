@@ -14,7 +14,8 @@ function contentMod(){
 }
 const mod=deploy?contentMod():null
 const profile=mod?mod.profile:null
-const seed=deploy?JSON.stringify({profile,owner:false,claimed:true,signedIn:false,samples:true,posts:[],appearance:'sea'}).replaceAll('<',String.fromCharCode(92)+'u003c'):'{}'
+const apiState=deploy&&fs.existsSync('api-state.json')?JSON.parse(fs.readFileSync('api-state.json','utf8')):null
+const seed=deploy?JSON.stringify({profile:apiState&&apiState.profile||profile,owner:false,claimed:true,signedIn:false,samples:true,posts:apiState&&Array.isArray(apiState.posts)?apiState.posts:[],appearance:'sea'}).replaceAll('<',String.fromCharCode(92)+'u003c'):'{}'
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 const intro=profile?profile.intro.replace(/\n+/g,' '):'RY 的个人 Wiki，记录技术与生活。'
 const ogUrl='https://ry.wiki/'
