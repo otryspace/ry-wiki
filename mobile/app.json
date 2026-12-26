@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "日影手记",
+    "slug": "ry-notes",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "rywiki",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "wiki.ry.notes",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "选择照片和视频，发布到手记。",
+        "NSCameraUsageDescription": "拍摄照片和视频，发布到手记。",
+        "NSPhotoLibraryAddUsageDescription": "保存拍摄的照片和视频。"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F6F9FF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "wiki.ry.notes"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-image-picker"
+    ]
+  }
+}

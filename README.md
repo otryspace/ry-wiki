@@ -21,6 +21,7 @@ RY 的个人 Wiki，由两个主题合并在同一套代码里，可随时切换
 | `scripts/export-local.cjs` | 生成两个版本：默认输出本地版，`--deploy` 输出网站版（哈希资源 + 404 页） |
 | `scripts/deploy.cjs` | 一键部署到服务器：生成 → 上传 → 原子换资源目录 → 安装/重启 API → 线上校验 |
 | `api/server.cjs` | 内容 REST API（手机 app 用），零依赖单文件，详见 `API.md` |
+| `mobile/` | 手机 App（Expo / React Native）「日影手记」，详见 `mobile/README.md` |
 | `db/` `drizzle/` | D1 数据表与迁移 |
 
 ## 本地运行源码
