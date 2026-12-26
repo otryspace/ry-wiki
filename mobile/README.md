@@ -34,11 +34,18 @@ npm start          # 起 Metro，终端出二维码
 app 里写好 → 发布 → `npm run deploy`（仓库根目录）→ 网站同步显示。
 草稿只有 app 里可见。
 
-## 打包成正式 App（可选）
+## 打包（EAS 云构建，已配置）
 
-- **Android APK**：`npx expo export` + prebuild，或 EAS：`npx eas init` 后 `eas build -p android`
-- **iOS**：需要 Mac 或 EAS 云构建 + 苹果开发者账号
-- Expo Go 阶段不打包也能完整使用
+项目已链接 EAS：`@jiusang/ry-notes`（projectId 在 app.json）。token 存在用户环境变量 `EXPO_TOKEN`。
+
+```sh
+cd mobile
+npx eas-cli build -p android --profile preview --non-interactive
+```
+
+- `preview` 出 **APK**（内部安装），`production` 出 AAB（上架用），`development` 出开发客户端
+- 构建完从输出链接下载 APK，或 `eas build:view <id>` 查 artifacts
+- 2026-12-27 首次构建成功，产物 76MB
 
 ## 代码结构
 

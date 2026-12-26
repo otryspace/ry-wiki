@@ -23,13 +23,22 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "wiki.ry.notes"
+      "package": "wiki.ry.notes",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-image-picker"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "da57c3f8-d166-4df9-9d2d-5957afa067fc"
+      }
+    },
+    "owner": "jiusang"
   }
 }
