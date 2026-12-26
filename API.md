@@ -24,6 +24,8 @@
 | POST | `/api/profile` | ✓ | 更新 `{name, intro, about}` |
 | DELETE | `/api/posts/:id` | ✓ | 删除文章 |
 | PUT | `/api/uploads?name=<文件名>` | ✓ | 上传图片/视频，请求体为原始二进制，返回媒体 URL |
+| GET | `/api/media` | ✓ | 已上传媒体列表 `{media:[{name,url,size}]}` |
+| DELETE | `/api/media/<文件名>` | ✓ | 删除单个媒体文件 |
 
 ### 媒体上传（app 发笔记/视频用）
 
@@ -40,16 +42,26 @@ Content-Type: image/jpeg      ← 随意，服务端只看 name 的扩展名
 返回：
 
 ```json
-{"url":"/media/xxxxxxxx.webp","name":"xxxxxxxx.webp","size":70688,"type":"image","mime":"image/webp"}
+{"url":"/media/xxxxxxxx.webp","name":"xxxxxxxx.webp","size":70688,"type":"image","mime":"image/webp","poster":"/media/xxxxxxxx-p.webp"}
 ```
 
 - 图片 ≤20MB、视频 ≤200MB，超限 413
 - 支持 jpg/jpeg/png/webp/gif/avif/heic（图）与 mp4/m4v/mov/webm（视频），其他 415
+- **视频**上传后服务端用 ffmpeg 自动截取 0.5s 处的封面（≤720px webp），响应带 `poster` 字段；把 `poster` 一起放进 `media` 项，网站视频播放器会显示封面图
 - 返回的 `url` 放进文章的 `media` 数组即可；网站端会自动渲染（卡片用首图，阅读页显示图片/视频播放器）
 - 媒体文件经 nginx `/media/` 直出（一年强缓存），不过 API 服务
-- 删除文章不会删媒体文件（孤儿文件无害，偶尔手动清理 `/var/www/folio/ry-api/media/` 即可）
+- 删除文章不会删媒体文件；用 `DELETE /api/media/<文件名>` 清理（孤儿文件无害，定期清一下即可）
 
-上传多个媒体就多次调用，把返回的 url 依次放进 `media`。
+上传多个媒体就多次调用，把返回的 url（视频含 poster）依次放进 `media`。
+
+## 冒烟测试
+
+```sh
+TOKEN=$(ssh root@<server> "node -pe \"require('/var/www/folio/ry-api/config.json').token\"")
+node scripts/api-test.cjs $TOKEN
+```
+
+13 项检查：health / state / 401 / 上传 / 415 / 建文 / 上屏 / 409 并发 / 更新 / 媒体列表 / 删文 / 删媒体 / 基线回归。
 
 ### POST /api/posts
 

@@ -7,7 +7,7 @@
 // DELETE /api/posts/:id     需 token：删除
 // 鉴权：Authorization: Bearer <token>，token 存 config.json（首次启动自动生成）
 'use strict'
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto')
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),{spawn}=require('child_process')
 const DIR=__dirname
 const DATA=path.join(DIR,'data.json'),CONF=path.join(DIR,'config.json'),MEDIA=path.join(DIR,'media')
 const PORT=+(process.env.RY_PORT||8737)
@@ -16,6 +16,17 @@ const EXT={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
 const VIDEOS=new Set(['mp4','m4v','mov','webm'])
 const MAX_IMG=20*1024*1024,MAX_VIDEO=200*1024*1024
 const MEDIA_RE=/^\/media\/[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|gif|avif|heic|mp4|m4v|mov|webm)$/i
+const FILE_RE=/^[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|gif|avif|heic|mp4|m4v|mov|webm)$/i
+function poster(src,dest,cb){
+ let done=false
+ const finish=ok=>{if(!done){done=true;cb(ok&&fs.existsSync(dest))}}
+ try{
+  const p=spawn('ffmpeg',['-y','-ss','0.5','-i',src,'-frames:v','1','-vf','scale=min(720\\,iw):-2','-c:v','libwebp','-quality','78',dest],{stdio:'ignore'})
+  p.on('close',code=>finish(code===0))
+  p.on('error',()=>finish(false))
+ }catch{finish(false)}
+ setTimeout(()=>finish(false),15000)
+}
 
 function boot(){
  if(!fs.existsSync(CONF)){
@@ -47,7 +58,11 @@ function normPost(p){
   updated:Number.isFinite(p.updated)?p.updated:Date.now()
  }
  if(Array.isArray(p.media)){
-  post.media=p.media.filter(m=>m&&typeof m.url==='string'&&MEDIA_RE.test(m.url)).slice(0,18).map(m=>({url:m.url,type:VIDEOS.has(m.url.split('.').pop().toLowerCase())?'video':'image'}))
+  post.media=p.media.filter(m=>m&&typeof m.url==='string'&&MEDIA_RE.test(m.url)).slice(0,18).map(m=>{
+   const item={url:m.url,type:VIDEOS.has(m.url.split('.').pop().toLowerCase())?'video':'image'}
+   if(typeof m.poster==='string'&&MEDIA_RE.test(m.poster))item.poster=m.poster
+   return item
+  })
   if(!post.media.length)delete post.media
  }
  if(!post.title||!post.body)return null
@@ -105,9 +120,27 @@ http.createServer(async(req,res)=>{
   req.on('error',()=>{broken=true})
   req.on('end',()=>{out.end(()=>{
    if(broken)return
-   json(res,{url:'/media/'+id+'.'+ext,name:id+'.'+ext,size,type:VIDEOS.has(ext)?'video':'image',mime:EXT[ext]})
+   const reply=o=>json(res,Object.assign({url:'/media/'+id+'.'+ext,name:id+'.'+ext,size,type:VIDEOS.has(ext)?'video':'image',mime:EXT[ext]},o))
+   if(VIDEOS.has(ext)){
+    const pdest=path.join(MEDIA,id+'-p.webp')
+    return poster(dest,pdest,ok=>reply(ok?{poster:'/media/'+id+'-p.webp'}:{}))
+   }
+   reply({})
   })})
   return
+ }
+
+ if(u.pathname==='/api/media'&&req.method==='GET'){
+  const list=fs.existsSync(MEDIA)?fs.readdirSync(MEDIA).filter(f=>FILE_RE.test(f)).map(f=>({name:f,url:'/media/'+f,size:fs.statSync(path.join(MEDIA,f)).size})):[]
+  return json(res,{media:list})
+ }
+ const md=u.pathname.match(/^\/api\/media\/([0-9a-zA-Z_-]+\.[a-z0-9]+)$/i)
+ if(md&&req.method==='DELETE'){
+  if(!md[1].match(FILE_RE)&&!md[1].endsWith('-p.webp'))return json(res,{error:'文件名无效'},400)
+  const target=path.join(MEDIA,path.basename(md[1]))
+  if(!fs.existsSync(target))return json(res,{error:'媒体不存在'},404)
+  fs.rmSync(target)
+  return json(res,{removed:path.basename(md[1])})
  }
 
  if(u.pathname==='/api/posts'&&req.method==='GET'){
@@ -121,7 +154,7 @@ http.createServer(async(req,res)=>{
   const s=load()
   const i=s.posts.findIndex(q=>q.id===post.id)
   if(i>=0){
-   const expect=Number.isFinite(input.updated)?input.updated:s.posts[i].updated
+   const expect=[input.updated,input.post&&input.post.updated].find(Number.isFinite)
    if(s.posts[i].updated!==expect&&post.id)return json(res,{error:'内容已在其他设备变更，请拉取最新内容后重试'},409)
    post.id=s.posts[i].id
    post.updated=Date.now()
