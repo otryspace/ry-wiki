@@ -1,7 +1,17 @@
 const fs=require('fs'),esbuild=require('esbuild')
 const read=f=>fs.readFileSync(f,'utf8')
+const deploy=process.argv.includes('--deploy')
 const resource=f=>'data:image/'+(f.endsWith('.svg')?'svg+xml':'webp')+';base64,'+fs.readFileSync('public/'+f).toString('base64')
-const assets=Object.fromEntries(fs.readdirSync('public').map(f=>['/'+f,resource(f)]))
+const files=fs.readdirSync('public')
+const assets=Object.fromEntries(files.map(f=>['/'+f,deploy?'/assets/'+f:resource(f)]))
+if(deploy){fs.mkdirSync('assets',{recursive:true});for(const f of files)fs.copyFileSync('public/'+f,'assets/'+f)}
+function defaultProfile(){
+ const r=esbuild.buildSync({entryPoints:['app/content.ts'],bundle:true,write:false,format:'cjs',platform:'node'})
+ const m={exports:{}}
+ new Function('module','exports','require',r.outputFiles[0].text)(m,m.exports,require)
+ return m.exports.profile
+}
+const seed=deploy?JSON.stringify({profile:defaultProfile(),owner:false,claimed:true,signedIn:false,samples:true,posts:[],appearance:'sea'}).replaceAll('<',String.fromCharCode(92)+'u003c'):'{}'
 const source=`
 import React from 'react'
 import {createRoot} from 'react-dom/client'
@@ -61,9 +71,10 @@ const result=await esbuild.build({stdin:{contents:source,loader:'tsx',resolveDir
  })
  }
 }]})
-const html='<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日影手记 · ry.wiki</title><link rel="icon" href="'+assets['/favicon.svg']+'"><style>'+read('app/globals.css')+'</style></head><body><div id="root"></div><script type="application/json" id="art">'+JSON.stringify(assets)+'</script><script type="application/json" id="content">{}</script><script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script></body></html>'
-fs.writeFileSync('ry.wiki-themes.html',html)
-console.log('offline',html.length,html.includes('/api/wiki'),html.includes('window.offlineSave'))
+const html='<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日影手记 · ry.wiki</title><link rel="icon" href="'+assets['/favicon.svg']+'"><style>'+read('app/globals.css')+'</style></head><body><div id="root"></div><script type="application/json" id="art">'+JSON.stringify(assets)+'</script><script type="application/json" id="content">'+seed+'</script><script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script></body></html>'
+const out=deploy?'index.html':'ry.wiki-themes.html'
+fs.writeFileSync(out,html)
+console.log(deploy?'site':'offline',out,html.length,html.includes('/api/wiki'),html.includes('window.offlineSave'))
 }
 run()
 

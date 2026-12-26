@@ -11,7 +11,8 @@ RY 的个人 Wiki，由两个主题合并在同一套代码里，可随时切换
 
 | 路径 | 说明 |
 | --- | --- |
-| `ry.wiki-themes.html` | 单文件本地版（双主题），浏览器直接打开即用，含内置写作台与全部图片资源 |
+| `ry.wiki-themes.html` | 单文件本地版（双主题），浏览器直接打开即用，图片内嵌，含写作台 |
+| `index.html` + `assets/` | 网站部署版（双主题，只读）：图片走 `/assets/` 外链可缓存，无写作台入口 |
 | `使用说明.md` | 单文件版与 Sites 部署版的使用说明 |
 | `ARTWORK.md` | 插画生成提示词记录 |
 | `app/` | 前端源码：`wiki.tsx` 首页/搜索/阅读，`editor.tsx` 写作台，`appearance.tsx` 主题切换，`globals.css` 双主题样式，`api/wiki/` 作者验证接口 |
@@ -36,4 +37,4 @@ npm run dev -- --hostname 127.0.0.1
 
 - 数据只保存在当前浏览器、当前文件地址下；移动文件、换浏览器或清理站点数据会丢内容，重要原稿请自行备份。
 - 「写作台 → 导出公开网页」可生成只含已发布内容的静态 `index.html`，用于静态托管。
-- 重新生成单文件版：`node scripts/export-local.cjs`，不要覆盖自己的原稿。
+- 重新生成：`node scripts/export-local.cjs` 输出本地版 `ry.wiki-themes.html`；`node scripts/export-local.cjs --deploy` 输出网站版 `index.html` + `assets/`。不要覆盖自己的原稿。
