@@ -117,7 +117,7 @@ a:hover{opacity:.88}
  fs.writeFileSync('feed.xml','<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>日影手记 · ry.wiki</title><link>'+ogUrl+'</link><description>'+esc(intro)+'</description><language>zh-CN</language>'+items+'</channel></rss>')
  fs.writeFileSync('manifest.webmanifest',JSON.stringify({name:'日影手记 · ry.wiki',short_name:'日影手记',lang:'zh-CN',start_url:'/',scope:'/',display:'standalone',background_color:'#f6f9ff',theme_color:'#f6f9ff',icons:[{src:assets['/favicon.svg'],sizes:'any',type:'image/svg+xml',purpose:'any'}]}))
  fs.writeFileSync('sw.js',
-  'const CACHE="ry-wiki-v1"\n'
+  'const CACHE="ry-wiki-v2"\n'
  +'self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["/","/manifest.webmanifest"])))})\n'
  +'self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))})\n'
  +'self.addEventListener("fetch",e=>{\n'
