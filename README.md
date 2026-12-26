@@ -13,6 +13,7 @@ RY 的个人 Wiki，由两个主题合并在同一套代码里，可随时切换
 | --- | --- |
 | `ry.wiki-themes.html` | 单文件本地版（双主题），浏览器直接打开即用，图片内嵌，含写作台 |
 | `index.html` + `assets/` + `404.html` | 网站部署版（双主题，只读）：图片带内容哈希走 `/assets/` 一年强缓存，含 SEO/OG 标签，无写作台入口 |
+| `feed.xml` / `sw.js` / `manifest.webmanifest` | 部署版附属：RSS 订阅源、Service Worker（离线缓存、可安装 PWA）、站点清单 |
 | `使用说明.md` | 单文件版与 Sites 部署版的使用说明 |
 | `ARTWORK.md` | 插画生成提示词记录 |
 | `app/` | 前端源码：`wiki.tsx` 首页/搜索/阅读，`editor.tsx` 写作台，`appearance.tsx` 主题切换，`globals.css` 双主题样式，`api/wiki/` 作者验证接口 |
@@ -42,6 +43,8 @@ npm run dev -- --hostname 127.0.0.1
 
 ## 部署
 
-`npm run deploy` 一键上线到 ry.wiki（`RY_HOST` 环境变量可换服务器）：重新生成网站版 → scp 上传到暂存目录 → 原子换入 `assets/`（旧目录直接删除，不留旧哈希文件）→ 线上校验 OG 标签、只读种子、哈希资源与缓存头。需要本机有该服务器的 SSH 密钥。
+`npm run deploy` 一键上线到 ry.wiki（`RY_HOST` 环境变量可换服务器）：重新生成网站版 → scp 上传到暂存目录 → 原子换入 `assets/`（旧目录直接删除，不留旧哈希文件）→ 线上校验 OG 标签、只读种子、哈希资源、缓存头、RSS 与 PWA 文件。需要本机有该服务器的 SSH 密钥。
+
+部署版附带：`https://ry.wiki/feed.xml`（RSS）、Service Worker（图片缓存优先、页面离线可读，可「安装」为应用）、hero 图 preload。插画按显示 2 倍宽重压过（`public/` 内即压缩版）。
 
 改内容后想上线：编辑 `app/content.ts`（或本地版写作台）→ `npm run deploy`。

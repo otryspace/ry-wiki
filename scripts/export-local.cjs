@@ -6,19 +6,20 @@ const files=fs.readdirSync('public')
 function hashed(f){const b=fs.readFileSync('public/'+f);const h=crypto.createHash('sha1').update(b).digest('hex').slice(0,8);const d=f.lastIndexOf('.');return f.slice(0,d)+'.'+h+f.slice(d)}
 const assets=Object.fromEntries(files.map(f=>['/'+f,deploy?'/assets/'+hashed(f):resource(f)]))
 if(deploy){fs.rmSync('assets',{recursive:true,force:true});fs.mkdirSync('assets');for(const f of files)fs.copyFileSync('public/'+f,'assets/'+hashed(f))}
-function defaultProfile(){
+function contentMod(){
  const r=esbuild.buildSync({entryPoints:['app/content.ts'],bundle:true,write:false,format:'cjs',platform:'node'})
  const m={exports:{}}
  new Function('module','exports','require',r.outputFiles[0].text)(m,m.exports,require)
- return m.exports.profile
+ return m.exports
 }
-const profile=deploy?defaultProfile():null
+const mod=deploy?contentMod():null
+const profile=mod?mod.profile:null
 const seed=deploy?JSON.stringify({profile,owner:false,claimed:true,signedIn:false,samples:true,posts:[],appearance:'sea'}).replaceAll('<',String.fromCharCode(92)+'u003c'):'{}'
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 const intro=profile?profile.intro.replace(/\n+/g,' '):'RY 的个人 Wiki，记录技术与生活。'
 const ogUrl='https://ry.wiki/'
 const meta='<meta name="description" content="'+esc(intro)+'">'+(deploy
- ?'<link rel="canonical" href="'+ogUrl+'"><meta property="og:type" content="website"><meta property="og:site_name" content="日影手记"><meta property="og:title" content="日影手记 · ry.wiki"><meta property="og:description" content="'+esc(intro)+'"><meta property="og:url" content="'+ogUrl+'"><meta property="og:image" content="'+ogUrl+assets['/sky.webp'].slice(1)+'"><meta name="twitter:card" content="summary_large_image">'
+ ?'<link rel="canonical" href="'+ogUrl+'"><meta property="og:type" content="website"><meta property="og:site_name" content="日影手记"><meta property="og:title" content="日影手记 · ry.wiki"><meta property="og:description" content="'+esc(intro)+'"><meta property="og:url" content="'+ogUrl+'"><meta property="og:image" content="'+ogUrl+assets['/sky.webp'].slice(1)+'"><meta name="twitter:card" content="summary_large_image"><link rel="alternate" type="application/rss+xml" title="日影手记 · ry.wiki" href="'+ogUrl+'feed.xml"><link rel="preload" as="image" href="'+assets['/sky.webp']+'"><link rel="manifest" href="/manifest.webmanifest">'
  :'')
 const source=`
 import React from 'react'
@@ -79,7 +80,7 @@ const result=await esbuild.build({stdin:{contents:source,loader:'tsx',resolveDir
  })
  }
 }]})
-const html='<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日影手记 · ry.wiki</title>'+meta+'<link rel="icon" href="'+assets['/favicon.svg']+'"><style>'+read('app/globals.css')+'</style></head><body><div id="root"></div><script type="application/json" id="art">'+JSON.stringify(assets)+'</script><script type="application/json" id="content">'+seed+'</script><script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script></body></html>'
+const html='<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日影手记 · ry.wiki</title>'+meta+'<link rel="icon" href="'+assets['/favicon.svg']+'"><style>'+read('app/globals.css')+'</style></head><body><div id="root"></div><script type="application/json" id="art">'+JSON.stringify(assets)+'</script><script type="application/json" id="content">'+seed+'</script><script>'+result.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>'+(deploy?'<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js"))</script>':'')+'</body></html>'
 const out=deploy?'index.html':'ry.wiki-themes.html'
 fs.writeFileSync(out,html)
 if(deploy){
@@ -111,6 +112,22 @@ a:hover{opacity:.88}
 </body>
 </html>
 `)
+ const xesc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+ const items=mod.examples.map(p=>'<item><title>'+xesc(p.title)+'</title><link>'+ogUrl+'#read/'+p.id+'</link><guid isPermaLink="false">'+p.id+'</guid><pubDate>'+new Date(p.updated).toUTCString()+'</pubDate><description>'+xesc(p.summary)+'</description></item>').join('')
+ fs.writeFileSync('feed.xml','<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>日影手记 · ry.wiki</title><link>'+ogUrl+'</link><description>'+esc(intro)+'</description><language>zh-CN</language>'+items+'</channel></rss>')
+ fs.writeFileSync('manifest.webmanifest',JSON.stringify({name:'日影手记 · ry.wiki',short_name:'日影手记',lang:'zh-CN',start_url:'/',scope:'/',display:'standalone',background_color:'#f6f9ff',theme_color:'#f6f9ff',icons:[{src:assets['/favicon.svg'],sizes:'any',type:'image/svg+xml',purpose:'any'}]}))
+ fs.writeFileSync('sw.js',
+  'const CACHE="ry-wiki-v1"\n'
+ +'self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["/","/manifest.webmanifest"])))})\n'
+ +'self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))})\n'
+ +'self.addEventListener("fetch",e=>{\n'
+ +' if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin)return\n'
+ +' if(new URL(e.request.url).pathname.startsWith("/assets/")){\n'
+ +'  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const c=res.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return res})))\n'
+ +' }else{\n'
+ +'  e.respondWith(fetch(e.request).then(res=>{const c=res.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return res}).catch(()=>caches.match(e.request).then(r=>r||caches.match("/"))))\n'
+ +' }\n'
+ +'})\n')
 }
 console.log(deploy?'site':'offline',out,html.length,html.includes('/api/wiki'),html.includes('window.offlineSave'))
 }

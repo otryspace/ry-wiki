@@ -16,14 +16,16 @@ function step(label,args){
 step('export',['node','scripts/export-local.cjs','--deploy'])
 step('clean staging',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,'rm -rf '+DIR+'/assets.new'])
 step('upload assets',['scp','-r','-o','BatchMode=yes','-o','ConnectTimeout=20','assets',HOST+':'+DIR+'/assets.new'])
-step('upload pages',['scp','-o','BatchMode=yes','-o','ConnectTimeout=20','index.html','404.html',HOST+':'+DIR+'/'])
+step('upload pages',['scp','-o','BatchMode=yes','-o','ConnectTimeout=20','index.html','404.html','feed.xml','sw.js','manifest.webmanifest',HOST+':'+DIR+'/'])
 step('swap',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,
  'set -e; cd '+DIR+'; rm -rf assets.old; if [ -d assets ]; then mv assets assets.old; fi; mv assets.new assets; chown -R www-data:www-data .; rm -rf assets.old; echo SWAP-OK'])
 const html=execFileSync('curl.exe',['-s','--retry','4','--retry-delay','3',SITE+'/'],{encoding:'utf8',maxBuffer:64e6})
 const checks=[['page 200 + og:image',html.includes('og:image')],['viewOnly seed',html.includes('"owner":false')]]
 const img=html.match(/\/assets\/sky\.[0-9a-f]+\.webp/)[0]
 const head=execFileSync('curl.exe',['-sI','--retry','4','--retry-delay','3',SITE+img],{encoding:'utf8'})
-checks.push(['hashed asset 200',head.split('\r\n')[0].includes('200')],['asset immutable cache',/cache-control: public, max-age=31536000/i.test(head)])
+checks.push(['hashed asset 200',head.split('\r\n')[0].includes('200')],['asset immutable cache',/cache-control: public, max-age=31536000/i.test(head)],['rss link + sw + manifest',html.includes('application/rss+xml')&&html.includes('serviceWorker')&&html.includes('manifest.webmanifest')])
+const feed=execFileSync('curl.exe',['-s','--retry','4','--retry-delay','3',SITE+'/feed.xml'],{encoding:'utf8'})
+checks.push(['feed.xml valid',feed.includes('<rss version="2.0">')&&(feed.match(/<item>/g)||[]).length>=6])
 for(const [name,ok] of checks)console.log((ok?'PASS':'FAIL')+'  '+name)
 console.log('deployed',img)
 process.exit(checks.every(c=>c[1])?0:1)

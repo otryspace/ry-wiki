@@ -40,7 +40,7 @@ export default function Wiki({initial,signIn}:{initial:State,signIn:string}){
  const selected=posts.find(p=>p.id===id), index=sections.indexOf(page)
  const filtered=index===0?posts:posts.filter(p=>p.type===labels[index])
  const found=posts.filter(p=>(p.title+' '+p.summary+' '+p.type+' '+p.body).toLowerCase().includes(query.trim().toLowerCase()))
- const title=page==='read'?selected?.title:page==='about'?'关于我':page==='write'?'写作台':labels[index]
+ const title=page==='read'?selected?.title:page==='about'?'关于我':page==='write'?window.viewOnly?'内容不存在':'写作台':labels[index]
  function find(){toggle(false);search('');dialog.current?.showModal();box.current?.focus()}
  useEffect(()=>{
  const change=()=>{route(location.hash.slice(1)||'home');toggle(false);limit(6);dialog.current?.close();window.scrollTo(0,0)}
