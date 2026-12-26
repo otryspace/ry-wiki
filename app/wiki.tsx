@@ -94,7 +94,7 @@ export default function Wiki({initial,signIn}:{initial:State,signIn:string}){
  <div className="actions bottom"><a href={'#'+sections[1+types.indexOf(selected.type)]} className="btn"><BookOpen/>全部{selected.type}</a><a href="#archive" className="btn"><Clock3/>归档</a></div></article>:
  <section className="reader"><h1>没有找到这篇内容</h1><a href="#home" className="btn">回到首页</a></section>}
  </main>
- <footer className="wrap"><span>© {new Date().getFullYear()} 日影手记 · ry.wiki</span><a href="#write"><PenLine/>写作台</a></footer>
+ <footer className="wrap"><span>© {new Date().getFullYear()} 日影手记 · ry.wiki</span><a href="/app/">App 下载</a><a href="#write"><PenLine/>写作台</a></footer>
  <dialog ref={dialog} aria-label="搜索" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
  <div className="query"><Search/><input ref={box} autoComplete="off" aria-label="搜索关键词" placeholder="搜索文章、笔记和项目…" value={query} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&found.length){location.hash='read/'+found[0].id;dialog.current?.close()}}} onChange={e=>search(e.target.value)}/><button className="icon" aria-label="关闭搜索" onClick={()=>dialog.current?.close()}><X/></button></div>
  <div className="results"><small>{query?'找到 '+found.length+' 条内容':'最近更新'}</small>

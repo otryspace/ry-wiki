@@ -130,6 +130,41 @@ a:hover{opacity:.88}
  +' }\n'
  +'})\n')
 }
+ fs.writeFileSync('app-download.html',`<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App 下载 · 日影手记</title>
+<link rel="icon" href="${assets['/favicon.svg']}">
+<style>
+:root{--bg:#f6f9ff;--ink:#17294d;--sub:#465c7c;--mute:#637594;--line:#e0e8f6;--soft:#edf4ff;--accent:#2879f5}
+@media(prefers-color-scheme:dark){:root{--bg:#101b33;--ink:#edf4ff;--sub:#c7dbfa;--mute:#a0b6d8;--line:#2b4060;--soft:#213354;--accent:#73b8ff}}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:var(--bg);color:var(--ink);
+ font:16px/1.7 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{text-align:center;padding:32px;max-width:420px}
+.badge{display:inline-block;font:600 13px/1 "Segoe UI",sans-serif;letter-spacing:.15em;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:8px 14px;margin-bottom:22px}
+h1{margin:0 0 6px;font:700 2.2rem/1.3 "Songti SC","STZhongsong","SimSun",serif;letter-spacing:.06em}
+p.meta{margin:0 0 26px;color:var(--mute);font-size:14px}
+a.dl{display:inline-flex;align-items:center;gap:8px;padding:14px 34px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:17px}
+a.dl:hover{opacity:.88}
+p.note{margin:22px 0 0;color:var(--sub);font-size:13.5px;line-height:1.9}
+a.home{display:inline-block;margin-top:18px;color:var(--mute);font-size:13.5px;text-decoration:none;border-bottom:1px solid var(--line)}
+a.home:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<span class="badge">ANDROID</span>
+<h1>日影手记</h1>
+<p class="meta">ry.wiki 手机 App · v1.0.0 · APK 约 76MB</p>
+<a class="dl" href="ry-notes.apk" download>⬇ 下载 APK</a>
+<p class="note">写笔记、拍照录像、发布到 ry.wiki。<br>安装时如提示「未知来源」，允许即可。</p>
+<a class="home" href="/">← 回到日影手记</a>
+</main>
+</body>
+</html>
+`)
 console.log(deploy?'site':'offline',out,html.length,html.includes('/api/wiki'),html.includes('window.offlineSave'))
 }
 run()

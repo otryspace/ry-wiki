@@ -30,9 +30,11 @@ console.log('api merge:',merged,'posts')
 step('export',['node','scripts/export-local.cjs','--deploy'])
 
 // 3. 静态文件
-step('clean staging',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,'rm -rf '+DIR+'/assets.new; mkdir -p '+APIDIR+'/media'])
+step('clean staging',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,'rm -rf '+DIR+'/assets.new; mkdir -p '+APIDIR+'/media; mkdir -p '+DIR+'/app'])
 step('upload assets',['scp','-r','-o','BatchMode=yes','-o','ConnectTimeout=20','assets',HOST+':'+DIR+'/assets.new'])
 step('upload pages',['scp','-o','BatchMode=yes','-o','ConnectTimeout=20','index.html','404.html','feed.xml','sw.js','manifest.webmanifest',HOST+':'+DIR+'/'])
+step('upload app page',['scp','-o','BatchMode=yes','-o','ConnectTimeout=20','app-download.html',HOST+':'+DIR+'/app/index.html'])
+if(process.env.RY_APK)step('upload apk',['scp','-o','BatchMode=yes','-o','ConnectTimeout=20',process.env.RY_APK,HOST+':'+DIR+'/app/ry-notes.apk'])
 step('swap',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,
  'set -e; cd '+DIR+'; rm -rf assets.old; if [ -d assets ]; then mv assets assets.old; fi; mv assets.new assets; chown -R www-data:www-data .; rm -rf assets.old; echo SWAP-OK'])
 
@@ -54,6 +56,11 @@ const nginxScript=[
 'if "client_max_body_size" not in s:',
 '    s=s.replace("    location /api/ {\\n","    location /api/ {\\n        client_max_body_size 208m;\\n",1)',
 'open(p,"w").write(s)',
+'mt="/etc/nginx/mime.types"',
+'m=open(mt).read()',
+'if "package-archive" not in m:',
+'    m=m.replace("application/manifest+json webmanifest;","application/manifest+json webmanifest;\\n\\tapplication/vnd.android.package-archive apk;",1)',
+'    open(mt,"w").write(m)',
 'print("nginx patched")',
 ''].join('\n')
 for(let i=1;i<=5;i++){
@@ -75,6 +82,13 @@ const health=curl(SITE+'/api/health')
 checks.push(['api health',health.includes('"ok":true')])
 const state=curl(SITE+'/api/state')
 checks.push(['api state',state.includes('"posts"')])
+const appPage=curl(SITE+'/app/')
+checks.push(['app download page',appPage.includes('ry-notes.apk')])
+checks.push(['footer app link',html.includes('"/app/"')])
+if(process.env.RY_APK){
+ const apk=curl('-sI',SITE+'/app/ry-notes.apk')
+ checks.push(['apk 200 + type',apk.split('\r\n')[0].includes('200')&&/package-archive/i.test(apk)])
+}
 for(const [name,ok] of checks)console.log((ok?'PASS':'FAIL')+'  '+name)
 console.log('deployed',img,'· merged api posts:',merged)
 process.exit(checks.every(c=>c[1])?0:1)
