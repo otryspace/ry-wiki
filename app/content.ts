@@ -1,5 +1,6 @@
 export const types = ['文章','笔记','项目']
-export type Post = {cover:number,id:string,type:string,title:string,summary:string,body:string,url:string,published:boolean,updated:number}
+export type Media={url:string,type:'image'|'video'}
+export type Post = {cover:number,id:string,type:string,title:string,summary:string,body:string,url:string,published:boolean,updated:number,media?:Media[]}
 export const profile = {
   name:'RY',
   intro:'在这里记录技术与生活，\n也收藏灵感闪过的每个瞬间。',

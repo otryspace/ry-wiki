@@ -9,9 +9,13 @@
 'use strict'
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto')
 const DIR=__dirname
-const DATA=path.join(DIR,'data.json'),CONF=path.join(DIR,'config.json')
+const DATA=path.join(DIR,'data.json'),CONF=path.join(DIR,'config.json'),MEDIA=path.join(DIR,'media')
 const PORT=+(process.env.RY_PORT||8737)
 const LIMIT=300*1024
+const EXT={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',avif:'image/avif',heic:'image/heic',mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm'}
+const VIDEOS=new Set(['mp4','m4v','mov','webm'])
+const MAX_IMG=20*1024*1024,MAX_VIDEO=200*1024*1024
+const MEDIA_RE=/^\/media\/[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|gif|avif|heic|mp4|m4v|mov|webm)$/i
 
 function boot(){
  if(!fs.existsSync(CONF)){
@@ -41,6 +45,10 @@ function normPost(p){
   url:/^https?:\/\//i.test(url)?url:'',
   published:p.published===true,
   updated:Number.isFinite(p.updated)?p.updated:Date.now()
+ }
+ if(Array.isArray(p.media)){
+  post.media=p.media.filter(m=>m&&typeof m.url==='string'&&MEDIA_RE.test(m.url)).slice(0,18).map(m=>({url:m.url,type:VIDEOS.has(m.url.split('.').pop().toLowerCase())?'video':'image'}))
+  if(!post.media.length)delete post.media
  }
  if(!post.title||!post.body)return null
  return post
@@ -76,6 +84,31 @@ http.createServer(async(req,res)=>{
   return json(res,{profile:s.profile||DEF_PROFILE,samples:true,posts:s.posts.filter(p=>p.published).sort((a,b)=>b.updated-a.updated)})
  }
  if(!owner)return json(res,{error:'缺少或无效的 Bearer token'},401)
+
+ if(u.pathname==='/api/uploads'&&req.method==='PUT'){
+  const name=(u.searchParams.get('name')||'').toLowerCase()
+  const dot=name.lastIndexOf('.')
+  const ext=dot>=0?name.slice(dot+1):''
+  if(!EXT[ext])return json(res,{error:'支持的格式：jpg/jpeg/png/webp/gif/avif/heic/mp4/m4v/mov/webm'},415)
+  const max=VIDEOS.has(ext)?MAX_VIDEO:MAX_IMG
+  const id=crypto.randomBytes(9).toString('base64url')
+  const dest=path.join(MEDIA,id+'.'+ext)
+  fs.mkdirSync(MEDIA,{recursive:true})
+  let size=0,broken=false
+  const out=fs.createWriteStream(dest)
+  out.on('error',()=>{broken=true})
+  req.on('data',c=>{
+   size+=c.length
+   if(size>max){broken=true;fs.rmSync(dest,{force:true});req.destroy();json(res,{error:'文件过大，上限 '+Math.round(max/1048576)+'MB'},413);return}
+   out.write(c)
+  })
+  req.on('error',()=>{broken=true})
+  req.on('end',()=>{out.end(()=>{
+   if(broken)return
+   json(res,{url:'/media/'+id+'.'+ext,name:id+'.'+ext,size,type:VIDEOS.has(ext)?'video':'image',mime:EXT[ext]})
+  })})
+  return
+ }
 
  if(u.pathname==='/api/posts'&&req.method==='GET'){
   const s=load()

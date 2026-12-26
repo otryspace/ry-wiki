@@ -30,7 +30,7 @@ console.log('api merge:',merged,'posts')
 step('export',['node','scripts/export-local.cjs','--deploy'])
 
 // 3. 静态文件
-step('clean staging',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,'rm -rf '+DIR+'/assets.new; mkdir -p '+APIDIR])
+step('clean staging',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,'rm -rf '+DIR+'/assets.new; mkdir -p '+APIDIR+'/media'])
 step('upload assets',['scp','-r','-o','BatchMode=yes','-o','ConnectTimeout=20','assets',HOST+':'+DIR+'/assets.new'])
 step('upload pages',['scp','-o','BatchMode=yes','-o','ConnectTimeout=20','index.html','404.html','feed.xml','sw.js','manifest.webmanifest',HOST+':'+DIR+'/'])
 step('swap',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,
@@ -44,17 +44,17 @@ step('install api',['ssh','-o','BatchMode=yes','-o','ConnectTimeout=20',HOST,
  '; if [ ! -f /etc/systemd/system/ry-wiki-api.service ]; then printf '+JSON.stringify(unit)+' > /etc/systemd/system/ry-wiki-api.service; systemctl daemon-reload; systemctl enable ry-wiki-api; fi'
  +'; systemctl restart ry-wiki-api; sleep 1; systemctl is-active ry-wiki-api'])
 
-// 5. nginx 反代 /api/
+// 5. nginx 反代 /api/ + /media/
 const nginxScript=[
 'p="/etc/nginx/sites-enabled/rywiki.conf"',
 's=open(p).read()',
-'block="    location /api/ {\\n        proxy_pass http://127.0.0.1:8737;\\n        proxy_set_header Host $host;\\n        proxy_set_header X-Real-IP $remote_addr;\\n    }\\n\\n"',
-'if "127.0.0.1:8737" not in s:',
+'if "location /media/" not in s:',
+'    block="    location /media/ {\\n        alias /var/www/folio/ry-api/media/;\\n        add_header Cache-Control \\"public, max-age=31536000, immutable\\";\\n    }\\n\\n"',
 '    s=s.replace("    location /assets/ {",block+"    location /assets/ {",1)',
-'    open(p,"w").write(s)',
-'    print("patched")',
-'else:',
-'    print("already")',
+'if "client_max_body_size" not in s:',
+'    s=s.replace("    location /api/ {\\n","    location /api/ {\\n        client_max_body_size 208m;\\n",1)',
+'open(p,"w").write(s)',
+'print("nginx patched")',
 ''].join('\n')
 for(let i=1;i<=5;i++){
  console.log('nginx api proxy'+(i>1?' (retry '+i+')':''))

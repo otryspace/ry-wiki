@@ -23,6 +23,33 @@
 | POST | `/api/posts` | ✓ | 新建或更新文章 |
 | POST | `/api/profile` | ✓ | 更新 `{name, intro, about}` |
 | DELETE | `/api/posts/:id` | ✓ | 删除文章 |
+| PUT | `/api/uploads?name=<文件名>` | ✓ | 上传图片/视频，请求体为原始二进制，返回媒体 URL |
+
+### 媒体上传（app 发笔记/视频用）
+
+手机拍照、相册选图、录像都可以走这个接口——把文件的原始二进制 `PUT` 上来即可（不需要 multipart）：
+
+```
+PUT /api/uploads?name=photo.jpg
+Authorization: Bearer <token>
+Content-Type: image/jpeg      ← 随意，服务端只看 name 的扩展名
+
+<文件二进制>
+```
+
+返回：
+
+```json
+{"url":"/media/xxxxxxxx.webp","name":"xxxxxxxx.webp","size":70688,"type":"image","mime":"image/webp"}
+```
+
+- 图片 ≤20MB、视频 ≤200MB，超限 413
+- 支持 jpg/jpeg/png/webp/gif/avif/heic（图）与 mp4/m4v/mov/webm（视频），其他 415
+- 返回的 `url` 放进文章的 `media` 数组即可；网站端会自动渲染（卡片用首图，阅读页显示图片/视频播放器）
+- 媒体文件经 nginx `/media/` 直出（一年强缓存），不过 API 服务
+- 删除文章不会删媒体文件（孤儿文件无害，偶尔手动清理 `/var/www/folio/ry-api/media/` 即可）
+
+上传多个媒体就多次调用，把返回的 url 依次放进 `media`。
 
 ### POST /api/posts
 
@@ -30,13 +57,14 @@
 
 ```json
 {
-  "cover": 0,          // 0-5 封面图编号
+  "cover": 0,          // 0-5 封面图编号（无 media 图片时使用）
   "type": "笔记",       // 文章 / 笔记 / 项目
   "title": "标题",      // 必填，≤100 字
   "summary": "摘要",    // ≤240 字
   "body": "正文",       // 必填，≤80000 字，支持简单 Markdown
   "url": "",            // 项目链接，http/https
   "published": true,    // 是否发布到网站
+  "media": [{"url":"/media/xxxxxxxx.webp","type":"image"}],  // 可选，≤18 个，上传接口返回的 url
   "id": "",             // 新建留空；更新时传原 id
   "updated": 0          // 更新时传上次拿到的 updated 值（乐观并发，冲突返回 409）
 }

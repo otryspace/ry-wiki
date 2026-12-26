@@ -19,7 +19,8 @@ function Meta({p}:{p:Post}){
  return <div className="meta"><span className={'tag t'+i}><Icon/>{p.type}</span><time>{date(p)}</time></div>
 }
 function Cover({p,cat}:{p:Post,cat:boolean}){
- return <img className="cover" loading="lazy" src={coverPath(cat,p.cover)} alt=""/>
+ const m=p.media&&p.media.find(x=>x.type==='image')
+ return <img className="cover" loading="lazy" src={m?m.url:coverPath(cat,p.cover)} alt=""/>
 }
 function Card({p,cat}:{p:Post,cat:boolean}){
  return <a className="card" href={'#read/'+p.id}>
@@ -87,7 +88,8 @@ export default function Wiki({initial,signIn}:{initial:State,signIn:string}){
  page==='about'?<section className="reader about"><img src={siteIcon(cat)} alt=""/><h1>关于 {profile.name}</h1><Body value={profile.about}/><a href="#archive" className="btn"><CalendarDays/>浏览归档</a></section>:
  page==='archive'?<section className="reader archive"><h1>归档</h1><p>共 {posts.length} 条内容</p>{posts.map((p,i)=><div key={p.id}>{(i===0||date(p).slice(0,4)!==date(posts[i-1]).slice(0,4))&&<h2>{date(p).slice(0,4)}</h2>}<a href={'#read/'+p.id}><time>{date(p).slice(5)}</time><b>{p.title}</b><span>{p.type}</span></a></div>)}</section>:
  page==='read'&&selected?<article className="reader" key={id}><Meta p={selected}/><h1>{selected.title}</h1>{examples.includes(selected)&&<small>示例内容</small>}
- {id==='tomato'&&<Tomato/>}{id==='counter'&&<Counter/>}
+ {selected.media&&selected.media.length>0&&<div className="media">{selected.media.map(m=><figure key={m.url}>{m.type==='video'?<video src={m.url} controls playsInline preload="metadata"/>:<img src={m.url} alt="" loading="lazy"/>}</figure>)}</div>}
+  {id==='tomato'&&<Tomato/>}{id==='counter'&&<Counter/>}
  <Body value={selected.body}/>{selected.url&&<a href={selected.url} rel="noopener noreferrer" target="_blank" className="btn solid">访问项目</a>}
  <div className="actions bottom"><a href={'#'+sections[1+types.indexOf(selected.type)]} className="btn"><BookOpen/>全部{selected.type}</a><a href="#archive" className="btn"><Clock3/>归档</a></div></article>:
  <section className="reader"><h1>没有找到这篇内容</h1><a href="#home" className="btn">回到首页</a></section>}

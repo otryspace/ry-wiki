@@ -277,3 +277,8 @@ legend{padding:7px 0}
  .styles span{padding:9px 7px}
 }
 
+
+/* 文章媒体 */
+.reader .media{display:grid;gap:14px;margin:22px 0}
+.reader .media figure{margin:0}
+.reader .media img,.reader .media video{display:block;width:100%;border-radius:14px;background:var(--soft)}
