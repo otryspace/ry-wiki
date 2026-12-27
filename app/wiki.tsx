@@ -52,11 +52,11 @@ function Trending({live}:{live:boolean}){
   return ()=>{on=false}
  },[live])
  if(!live||!items)return null
- return <section className="trending"><div className="sectionTitle"><h2><TrendingUp className="burst"/>GitHub 本周热榜<small className="trend-note">github.com/trending · 每 6 小时更新</small></h2></div>
+ return <aside className="trending" aria-label="GitHub 本周热榜"><div className="trending-head"><h2><TrendingUp/>GitHub 本周热榜</h2><small>每 6 小时自动更新</small></div>
  <ol>{items.map((t,i)=><li key={t.repo}><a href={'https://github.com/'+t.repo} target="_blank" rel="noopener noreferrer">
- <b className="rank">{i+1}</b><span className="repo">{t.repo}</span><span className="desc">{t.desc}</span>
- {t.lang&&<span className="stat"><i className="dot"/>{t.lang}</span>}
- <span className="stat week">{t.week?'+'+t.week:t.stars} ★</span></a></li>)}</ol></section>
+ <span className="rank">{i+1}</span><span className="body"><b className="repo">{t.repo}</b><span className="desc">{t.desc}</span>
+ <span className="stats">{t.lang&&<><i className="dot"/>{t.lang}</>}<b>{t.week?'+'+t.week:t.stars} ★</b></span></span></a></li>)}</ol>
+ <a className="trending-more" href="https://github.com/trending?since=weekly" target="_blank" rel="noopener noreferrer">查看完整榜单 ↗</a></aside>
 }
 
 export default function Wiki({initial,signIn,live=false}:{initial:State,signIn:string,live?:boolean}){
@@ -182,14 +182,14 @@ export default function Wiki({initial,signIn,live=false}:{initial:State,signIn:s
  <div className="actions">{posts.length>0&&<button className="solid" onClick={()=>location.hash='read/'+posts[Math.floor(Math.random()*posts.length)].id}><Shuffle/>随便逛逛</button>}<a href="#about" className="btn"><UserRound/>关于我</a></div></div>
  <img className="sky" fetchPriority="high" src={imagePath("/sky.webp")} width="2172" height="724" alt="夏日海边，戴着耳机的蓝发女孩倚着栏杆回眸"/>
  <svg className="tide" viewBox="0 0 1440 48" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" opacity=".48" d="M0 10Q260 39 565 23T1020 26T1440 17V49H0Z"/><path fill="currentColor" d="M0 24C250 65 465 9 790 31S1220 52 1440 19V49H0Z"/></svg></section>)}
- {page==='home'&&<Trending live={live}/>}
- {index>=0&&index<4?<section className={index?'collection':'recent'}>
+ {index>=0&&index<4?<div className={index===0&&live?' home-cols':undefined}>
+ <section className={index?'collection':'recent'}>
  <div className="sectionTitle"><h2>{cat?<svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true" className="burst" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round"><path d="M13 3L17 27M3 17L27 13M5 8L25 22M8 25L22 5"/></svg>:<Sparkles className="burst"/>}{index?title:'最近更新'}{live&&data.samples&&<small className="sample-label">示例</small>}</h2>
  <div className="switch"><button aria-label="卡片视图" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></button><button aria-label="列表视图" aria-pressed={list} onClick={()=>layout(true)}><List/></button></div></div>
  {controls}
  <div className={list?'list':'grid'}>{filtered.slice(0,max).map(p=><Card p={p} key={p.id} cat={cat}/>)}</div>
  {!filtered.length&&empty}
- {max<filtered.length&&<button className="more" onClick={()=>limit(max+6)}>加载更多</button>}</section>:
+ {max<filtered.length&&<button className="more" onClick={()=>limit(max+6)}>加载更多</button>}</section>{index===0&&<Trending live={live}/>}</div>:
  page==='manage'&&live?<Manage update={()=>window.dispatchEvent(new Event('ry-update'))}/>:
  page==='pair'&&live?<Pairing/>:
  page==='write'?<Editor cat={cat} data={data} refresh={refresh} signIn={signIn}/>:
