@@ -52,7 +52,7 @@ function Trending({live}:{live:boolean}){
   return ()=>{on=false}
  },[live])
  if(!live||!items)return null
- return <aside className="trending" aria-label="GitHub 本周热榜"><div className="trending-head"><h2><TrendingUp/>GitHub 本周热榜</h2><small>每 6 小时自动更新</small></div>
+ return <aside className="trending" aria-label="GitHub 本周热榜"><div className="trending-head"><h2><TrendingUp/>GitHub 本周热榜<span className="deco-star" aria-hidden="true">✦</span></h2><small>每 6 小时自动更新</small></div><svg className="deco-wave" viewBox="0 0 240 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7Q20 1 40 7T80 7T120 7T160 7T200 7T240 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" opacity=".4"/></svg><svg className="deco-paw" viewBox="0 0 24 20" aria-hidden="true" fill="currentColor"><circle cx="6.2" cy="6.8" r="2.5"/><circle cx="11.4" cy="4.9" r="2.5"/><circle cx="17" cy="6.4" r="2.5"/><path d="M11.8 10.2c3 .4 5.6 2.6 5.3 5.2-.3 2.4-2.6 3.4-5 3.3-2.5-.1-5-1-5.4-3.4-.4-2.7 2.2-5.5 5.1-5.1Z"/></svg>
  <ol>{items.map((t,i)=><li key={t.repo}><a href={'https://github.com/'+t.repo} target="_blank" rel="noopener noreferrer">
  <span className="rank">{i+1}</span><span className="body"><b className="repo">{t.repo}</b><span className="desc">{t.desc}</span>
  <span className="stats">{t.lang&&<><i className="dot"/>{t.lang}</>}<b>{t.week?'+'+t.week:t.stars} ★</b></span></span></a></li>)}</ol>

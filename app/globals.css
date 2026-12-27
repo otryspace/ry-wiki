@@ -400,3 +400,17 @@ legend{padding:7px 0}
 .trending-more:hover{color:var(--accent)}
 @media(max-width:1000px){.home-cols{display:block}.trending{position:static;max-height:none;margin-top:36px}}
 @media(max-width:560px){.home-cols .grid{grid-template-columns:minmax(0,1fr)}}
+
+/* 热榜装饰：海岸用波浪与星光，橘猫用爪印与虚线 */
+.trending{background:linear-gradient(180deg,var(--soft),var(--paper) 130px)}
+.trending .rank{display:grid;place-items:center;width:22px;min-width:22px;height:22px;border-radius:50%;background:var(--paper);color:var(--sub);font:700 .72rem/1 'Segoe UI',sans-serif;border:1px solid var(--line);margin-top:1px}
+.trending li:nth-child(-n+3) .rank{background:var(--accent);color:var(--inverse);border-color:transparent;box-shadow:0 2px 7px #276aff2e}
+.deco-star{display:none;font-size:.6em;color:var(--accent);align-self:flex-start;margin:-2px 0 0 -3px}
+.deco-wave{display:none;width:100%;height:12px;color:var(--accent);margin:4px 0 4px}
+.deco-paw{display:none;width:22px;height:18px;color:var(--accent);opacity:.8;margin:6px 0 4px}
+.site.coast .deco-star{display:inline-block}
+.site.coast .deco-wave{display:block}
+.site.cat .deco-paw{display:block}
+.site.cat .trending li+li{border-top-style:dashed}
+.site.cat .trending{border-radius:16px}
+.site.cat .trending li:nth-child(-n+3) .rank{box-shadow:0 2px 7px #f57d3238}
