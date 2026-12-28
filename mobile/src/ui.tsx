@@ -27,11 +27,11 @@ export function Tabs({values,value,onPick}:{values:string[],value:string,onPick:
 export const s=StyleSheet.create({
   page:{padding:18,paddingBottom:48,gap:14},
   row:{flexDirection:'row',alignItems:'center',gap:8},
-  button:{minHeight:40,borderRadius:20,paddingHorizontal:15,paddingVertical:8,justifyContent:'center',alignItems:'center'},
+  button:{minHeight:44,maxWidth:'100%',borderRadius:22,paddingHorizontal:12,paddingVertical:8,justifyContent:'center',alignItems:'center'},
   card:{borderRadius:18,borderWidth:1,padding:14,gap:8},
   field:{borderRadius:14,borderWidth:1,paddingHorizontal:14,paddingVertical:12,fontSize:15},
   section:{fontWeight:'700',fontSize:17,marginTop:8},
-  title:{fontSize:17,lineHeight:24,fontWeight:'700'},
+  title:{flexShrink:1,fontSize:17,lineHeight:24,fontWeight:'700'},
   hint:{fontSize:13,lineHeight:21},
   hero:{width:'100%',height:164,borderRadius:20,overflow:'hidden',justifyContent:'flex-end'},
   thumb:{height:86,width:'29%',borderRadius:12}

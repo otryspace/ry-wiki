@@ -3,13 +3,14 @@ import {ActivityIndicator,Alert,useColorScheme,View} from 'react-native'
 import {router} from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
-import {Api,home,makeApi,origin,Post} from './api'
+import {Account,Api,home,makeApi,origin,Post} from './api'
 import {artwork,colors,Colors} from './theme'
 import {expo} from '../app.json'
 
 export const version=expo.version+' 内测'
 const prefsKey='ry-app:v1'
 const authKey='ry.author.v2'
+const guestKey='ry-app:guest'
 type Config={site:string,token:string|null,mode:'系统'|'浅色'|'深色',cat:boolean}
 type Look=Pick<Config,'mode'|'cat'>
 const initial:Config={site:home,token:null,mode:'系统',cat:false}
@@ -37,7 +38,10 @@ async function restore():Promise<Config>{
 type Session=Look & {
   api:Api,c:Colors,art:typeof artwork[number],dark:boolean,author:boolean,
   changeLook:(value:Partial<Look>)=>void,connect:(site:string,token:string|null)=>Promise<void>,
-  selected?:Post,select:(post?:Post)=>void
+  selected?:Post,select:(post?:Post)=>void,
+  account:Account|null,authed:boolean,guest:boolean,
+  signIn:(token:string,account:Account)=>Promise<void>,
+  signOut:()=>Promise<void>,visitAsGuest:()=>Promise<void>
 }
 const Context=createContext<Session|null>(null)
 export function useWiki(){
@@ -53,8 +57,24 @@ export function WikiProvider({children}:{children:React.ReactNode}){
   const scheme=useColorScheme()
   const [cfg,setCfg]=useState<Config|null>(null)
   const [selected,select]=useState<Post>()
+  const [account,setAccount]=useState<Account|null>(null)
+  const [guest,setGuest]=useState(false)
   useEffect(()=>{
-    restore().then(setCfg).catch(()=>{
+    restore().then(async cfg=>{
+      setCfg(cfg)
+      if(cfg.token){
+        try{
+          const data=await makeApi(cfg.site,cfg.token).me()
+          setAccount(data.account)
+        }catch(e){
+          // 只有令牌确实失效才退回欢迎页；网络问题保留会话
+          if(/令牌|会话/.test(String(e instanceof Error?e.message:''))){
+            await storeKey(cfg.site,null)
+            setCfg({...cfg,token:null})
+          }
+        }
+      }else setGuest((await AsyncStorage.getItem(guestKey))==='1')
+    }).catch(()=>{
       Alert.alert('无法读取设置','已进入访客模式，请重新连接站点。')
       setCfg(initial)
     })
@@ -75,6 +95,24 @@ export function WikiProvider({children}:{children:React.ReactNode}){
     await storePrefs(next)
     select(undefined)
     setCfg(next)
+    if(!nextToken)setAccount(null)
   }
-  return <Context.Provider value={{api,c,art:artwork[+cat],dark,author:!!token,cat,mode,changeLook,connect,selected,select}}>{children}</Context.Provider>
+  async function signIn(nextToken:string,nextAccount:Account){
+    await storeKey(site,nextToken)
+    await AsyncStorage.setItem(guestKey,'0')
+    select(undefined)
+    setCfg({site,token:nextToken,cat,mode})
+    setAccount(nextAccount)
+    setGuest(false)
+  }
+  async function signOut(){
+    if(token)makeApi(site,token).logout().catch(()=>{})
+    await connect(site,null)
+  }
+  async function visitAsGuest(){
+    await AsyncStorage.setItem(guestKey,'1')
+    setGuest(true)
+  }
+  return <Context.Provider value={{api,c,art:artwork[+cat],dark,author:!!token,cat,mode,changeLook,connect,selected,select,
+    account,authed:!!(token||guest),guest,signIn,signOut,visitAsGuest}}>{children}</Context.Provider>
 }

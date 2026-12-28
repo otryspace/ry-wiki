@@ -26,10 +26,11 @@ function renderInline(s:string,key:string,c:Colors,open:(href:string)=>void){
  return out
 }
 
-export function Body({value,c}:{value:string,c:Colors}){
+export function Body({value,c,follow}:{value:string,c:Colors,follow?:(id:string)=>void}){
  const {api}=useWiki()
  function open(url:string){
   if(/^#read\/[a-z0-9-]+$/i.test(url)){
+   if(follow){follow(url.slice(6));return}
    Linking.openURL(api.base+'/'+url).catch(()=>{})
   }
   else if(/^https?:\/\//i.test(url))Linking.openURL(url).catch(()=>{})

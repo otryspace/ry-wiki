@@ -1,4 +1,4 @@
-export const types=['文章','笔记','项目']
+export {types,date} from './library'
 const palettes={
   sea:[
     {bg:'#f2f6fd',paper:'#ffffff',ink:'#17294d',sub:'#465c7c',mute:'#61728d',line:'#dbe6f5',soft:'#e6f0ff',accent:'#2464c6',danger:'#bf3232',onAccent:'#ffffff'},
@@ -11,7 +11,6 @@ const palettes={
 }
 export const colors=(dark:boolean,cat=false)=>palettes[cat?'cat':'sea'][dark?1:0]
 export type Colors=ReturnType<typeof colors>
-export const date=(updated:number)=>new Date(updated+28800000).toISOString().slice(0,10).replaceAll('-','.')
 export const artwork=[
   {hero:require('../assets/covers/sky.webp'),name:'夏日海岸',covers:[require('../assets/covers/0.webp'),require('../assets/covers/1.webp'),require('../assets/covers/2.webp'),require('../assets/covers/3.webp'),require('../assets/covers/4.webp'),require('../assets/covers/5.webp')]},
   {hero:require('../assets/covers/cat-desk.webp'),name:'橘猫书桌',covers:[require('../assets/covers/cat-0.webp'),require('../assets/covers/cat-1.webp'),require('../assets/covers/cat-2.webp'),require('../assets/covers/cat-3.webp'),require('../assets/covers/cat-4.webp'),require('../assets/covers/cat-5.webp')]}

@@ -202,6 +202,50 @@ function trending(){
  return trendFlight
 }
 const digest=v=>crypto.createHash('sha256').update(v).digest('hex')
+
+// —— 账号：scrypt 密码、令牌哈希存储、邀请码、按 IP 限速 ——
+const ACCOUNTS=path.join(DIR,'accounts.json')
+function loadAccounts(){
+ try{
+  const a=JSON.parse(fs.readFileSync(ACCOUNTS,'utf8'))
+  if(Array.isArray(a.accounts))return a
+ }catch{}
+ // 首次启动：config.json 里的现有令牌迁移为站长账号（旧令牌继续可用）
+ const conf=readConf()
+ const owner={id:crypto.randomUUID(),name:conf.name||'RY',role:'owner',created:Date.now(),pass:null}
+ const a={accounts:[owner],tokens:{},invites:[],settings:{openRegister:false}}
+ if(conf.token)a.tokens[digest(conf.token)]={account:owner.id,created:Date.now(),legacy:true}
+ saveAccounts(a)
+ return a
+}
+function saveAccounts(a){const t=ACCOUNTS+'.tmp';fs.writeFileSync(t,JSON.stringify(a));fs.renameSync(t,ACCOUNTS)}
+function makePass(pw){const salt=crypto.randomBytes(16);return{salt:salt.toString('hex'),hash:crypto.scryptSync(pw,salt,64).toString('hex')}}
+function checkPass(acc,pw){
+ try{
+  const mine=crypto.scryptSync(pw,Buffer.from(acc.pass.salt,'hex'),64)
+  const want=Buffer.from(acc.pass.hash,'hex')
+  return mine.length===want.length&&crypto.timingSafeEqual(mine,want)
+ }catch{return false}
+}
+function issue(a,acc){
+ const token=crypto.randomBytes(24).toString('base64url')
+ a.tokens[digest(token)]={account:acc.id,created:Date.now()}
+ saveAccounts(a)
+ return token
+}
+const publicAcc=({id,name,role,created})=>({id,name,role,created})
+function session(a,bearer){
+ const t=a.tokens[digest(bearer)]
+ const acc=t&&a.accounts.find(q=>q.id===t.account)
+ return acc?{a,acc}:null
+}
+const gates=new Map()
+function gate(key,limit){
+ const now=Date.now(),g=gates.get(key)
+ if(!g||now-g.reset>15*60*1000){gates.set(key,{n:1,reset:now});return true}
+ return ++g.n<=limit
+}
+const clientIp=req=>((req.headers['x-forwarded-for']||'')+'').split(',')[0].trim()||req.socket.remoteAddress||'?'
 const web=process.env.RY_WEB_ROOT
 function serveLocal(u,res){
  const p=u.pathname
@@ -228,6 +272,57 @@ async function handle(req,res){
 
  const bearer=(req.headers.authorization||'').match(/^Bearer (.+)$/),conf=readConf()
  const owner=!!bearer&&!!conf.token&&bearer[1]===conf.token
+
+ // 账号：注册 / 登录（公开）
+ if(u.pathname==='/api/accounts/register'&&req.method==='POST'){
+  const input=await body(req)||{}
+  const name=String(input.name||'').trim()
+  const pw=String(input.password||'')
+  if(!/^[a-zA-Z0-9_\u4e00-\u9fa5-]{2,24}$/.test(name))return json(res,{error:'用户名 2-24 位：中文、字母、数字、短横线或下划线'},400)
+  if(pw.length<6||pw.length>72)return json(res,{error:'密码需要 6-72 位'},400)
+  if(!gate('r'+clientIp(req),5))return json(res,{error:'尝试次数过多，请 15 分钟后再试'},429)
+  const a=loadAccounts()
+  if(a.accounts.some(q=>q.name.toLowerCase()===name.toLowerCase()))return json(res,{error:'这个用户名已被占用'},409)
+  if(a.settings.openRegister!==true){
+   const inv=a.invites.find(v=>v.code===String(input.invite||'').trim()&&!v.revoked&&v.uses<10)
+   if(!inv)return json(res,{error:'需要有效的邀请码'},403)
+   inv.uses++
+  }
+  const acc={id:crypto.randomUUID(),name,role:'writer',created:Date.now(),pass:makePass(pw)}
+  a.accounts.push(acc)
+  return json(res,{token:issue(a,acc),account:publicAcc(acc)})
+ }
+ if(u.pathname==='/api/accounts/login'&&req.method==='POST'){
+  const input=await body(req)||{}
+  const name=String(input.name||'').trim().toLowerCase()
+  if(!gate('l'+clientIp(req),10))return json(res,{error:'尝试次数过多，请 15 分钟后再试'},429)
+  const a=loadAccounts()
+  const acc=a.accounts.find(q=>q.name.toLowerCase()===name)
+  if(!acc||!acc.pass||!checkPass(acc,String(input.password||'')))return json(res,{error:'用户名或密码不正确'},401)
+  return json(res,{token:issue(a,acc),account:publicAcc(acc)})
+ }
+ // 账号会话（无需站长权限）
+ if(bearer&&/^\/api\/accounts\/(me|logout|password)$/.test(u.pathname)){
+  const a=loadAccounts(),s=session(a,bearer[1])
+  if(!s)return json(res,{error:'会话已失效，请重新登录'},401)
+  if(u.pathname==='/api/accounts/me'&&req.method==='GET')
+   return json(res,{account:publicAcc(s.acc),invites:s.acc.role==='owner'?a.invites:undefined})
+  if(u.pathname==='/api/accounts/logout'&&req.method==='POST'){
+   delete a.tokens[digest(bearer[1])]
+   saveAccounts(a)
+   return json(res,{ok:true})
+  }
+  if(u.pathname==='/api/accounts/password'&&req.method==='POST'){
+   const input=await body(req)||{}
+   if(!checkPass(s.acc,String(input.current||'')))return json(res,{error:'当前密码不正确'},401)
+   if(String(input.next||'').length<6||String(input.next||'').length>72)return json(res,{error:'新密码需要 6-72 位'},400)
+   s.acc.pass=makePass(String(input.next))
+   delete a.tokens[digest(bearer[1])]
+   a.tokens[digest(bearer[1])]={account:s.acc.id,created:Date.now()}
+   saveAccounts(a)
+   return json(res,{ok:true})
+  }
+ }
 
  if(u.pathname==='/api/state'&&req.method==='GET'){
   const s=load()
@@ -258,6 +353,23 @@ async function handle(req,res){
   return json(res,{ids:shelf.ids})
  }
  if(!owner)return json(res,{error:'缺少或无效的 Bearer token'},401)
+ if(u.pathname==='/api/accounts/invite'&&req.method==='GET')return json(res,{invites:loadAccounts().invites})
+ if(u.pathname==='/api/accounts/invite'&&req.method==='POST'){
+  const a=loadAccounts()
+  const item={code:'ry_'+crypto.randomBytes(9).toString('base64url'),created:Date.now(),uses:0}
+  a.invites.unshift(item)
+  saveAccounts(a)
+  return json(res,{invite:item})
+ }
+ if(u.pathname==='/api/accounts/invite/revoke'&&req.method==='POST'){
+  const {code}=await body(req)||{}
+  const a=loadAccounts()
+  const inv=a.invites.find(v=>v.code===code)
+  if(!inv)return json(res,{error:'邀请码不存在'},404)
+  inv.revoked=true
+  saveAccounts(a)
+  return json(res,{revoked:code})
+ }
  if(u.pathname==='/api/shelves'&&req.method==='POST'){
   const all=shelves(),code='ry_'+crypto.randomBytes(24).toString('base64url')
   const item={id:crypto.randomUUID(),created:Date.now(),hash:digest(code),ids:[]}
