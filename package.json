@@ -1,6 +1,6 @@
 {
   "name": "ry-wiki",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
@@ -14,7 +14,9 @@
     "db:generate": "drizzle-kit generate",
     "deploy": "node scripts/release.cjs",
     "export:site": "node scripts/export-local.cjs --deploy",
-    "test:api": "node scripts/verify-local.cjs"
+    "test:api": "node scripts/verify-local.cjs",
+    "preview": "node scripts/build-preview.cjs",
+    "test:library": "node scripts/verify-library.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
